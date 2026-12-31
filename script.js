@@ -30,8 +30,9 @@ const SIZE=60,N=120,CELL=SIZE/N,DEEP=-4,BED=-2.4;
 const geo=new T.PlaneGeometry(SIZE,SIZE,N,N);geo.rotateX(-Math.PI/2);
 const pos=geo.attributes.position,col=new Float32Array(pos.count*3);geo.setAttribute('color',new T.BufferAttribute(col,3));
 const river=x=>x>8&&x<18,paddy=(x,z)=>x>-27&&x<-9&&Math.abs(z)<24,clean=(x,z)=>x>8.5&&x<17.5&&Math.abs(z)<10;
+const wet=new Uint8Array(pos.count);let muddy=false,drip=0;
 function paintV(i){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
-const c=river(x)?(y>BED+.1?[.24,.19,.11]:[.72,.62,.42]):paddy(x,z)&&y<0?[.33,.27,.14]:[.52,.38,.2];
+const c=wet[i]?[.17,.12,.07]:river(x)?(y>BED+.1?[.24,.19,.11]:[.72,.62,.42]):paddy(x,z)&&y<0?[.33,.27,.14]:[.52,.38,.2];
 const k=y<0?Math.max(.65,1+y*.1):1+Math.min(y,2)*.1;col.set([c[0]*k,c[1]*k,c[2]*k],i*3)}
 for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);let h=0;
 if(river(x))h=-1.3+.3*Math.sin(x*1.7)*Math.sin(z*.9);
@@ -72,7 +73,13 @@ for(const x of [-.33,1.23])box(.03,1.4,.94,glass,turret,x,1.55,-.7);
 const man=group(turret);box(.4,.5,.45,dark,man,.15,1.05,-.7);cyl(.14,.45,std(0xff7a00),man,.2,1.6,-.7);mesh(new T.SphereGeometry(.14),std(0x8a5a3c),man,.2,1.97,-.7);
 cyl(.09,.14,std(0xff8800),turret,.1,2.45,-.7);
 for(const z of [-1,-.4,.95])box(.1,.16,.22,lamp,turret,1.35,z>0?.45:2.25,z);
-const levers=[-1,-.4].map(z=>{box(.6,.4,.16,dark,turret,.6,1,z);const g=group(turret,.75,1.18,z);cyl(.025,.32,chrome,g,0,.16,0);mesh(new T.SphereGeometry(.065,12,9),std(0xd8261c,.2,.4),g,0,.34,0);return g});
+const black=std(0x141414,.1,.85),red=std(0xc62a1e,.2,.4);
+const levers=[-1.02,-.38].map(z=>{box(.75,.3,.2,black,turret,.45,1.05,z);const g=group(turret,.72,1.22,z);
+[.09,.07,.052].forEach((r,i)=>cyl(r,.035,black,g,0,.015+i*.032,0));cyl(.018,.2,chrome,g,0,.18,0);
+cyl(.038,.17,black,g,.012,.34,0).rotation.z=-.15;mesh(new T.SphereGeometry(.052,12,9),black,g,.028,.43,0).scale.set(1.15,.8,1);
+for(const [d,m] of [[-.022,red],[.022,paint]])mesh(new T.SphereGeometry(.012,8,6),m,g,.02,.473,d);return g});
+const pedals=[-.8,-.6].map(z=>{const g=group(turret,1.05,.85,z);cyl(.014,.55,chrome,g,0,.27,0);box(.05,.09,.07,black,g,0,.57,0);box(.2,.03,.13,steel,g,-.05,.04,0);return g});
+box(.06,.22,.3,black,turret,1.15,1.45,-.3);box(.01,.17,.24,new T.MeshBasicMaterial({color:0x2a8fbf}),turret,1.115,1.45,-.3);
 function beam(p,len,h,w){const m=box(len,h,w,paint,p,len/2,0,0),[,e]=[0,len].map(x=>{const c=cyl(h*.55,w+.14,steel,p,x,0,0);c.rotation.x=Math.PI/2;return c});return L=>{m.scale.x=L/len;m.position.x=L/2;e.position.x=L}}
 const boom=group(turret,.8,.55,.4);const setBoom=beam(boom,4.2,.42,.38);
 const stick=group(boom,4.2,0,0);const setStick=beam(stick,3.2,.3,.3);
@@ -103,6 +110,17 @@ function riceUpdate(){rice.forEach(([x,,z],i)=>{const h=heightAt(x,z);dummy.posi
 riceUpdate();
 const pebble=new T.DodecahedronGeometry(1);
 const clods=[...Array(24)].map(()=>{const m=mesh(pebble,dirt,scene,0,-20,0);m.scale.setScalar(.12);return m});let ci=0;
+const mc=document.createElement('canvas');mc.width=mc.height=64;{const g=mc.getContext('2d');g.fillStyle='rgba(35,20,8,.3)';g.fillRect(0,0,64,64);g.fillStyle='rgba(30,16,5,.8)';g.fillRect(8,0,18,64);g.fillRect(44,0,8,64)}
+const marks=new T.InstancedMesh(new T.PlaneGeometry(.45,.72).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:new T.CanvasTexture(mc),transparent:true,depthWrite:false}),600),mp=[];marks.frustumCulled=false;scene.add(marks);
+const put=(i,x,y,z,h,k)=>{dummy.position.set(x,y,z);dummy.rotation.set(0,h,0);dummy.scale.setScalar(k);dummy.updateMatrix();marks.setMatrixAt(i,dummy.matrix);dummy.rotation.set(0,0,0);marks.instanceMatrix.needsUpdate=true};
+for(let i=0;i<600;i++)put(i,0,-20,0,0,0);
+let mn=0,md=0;function mark(d){if((md+=d)<.42)return;md=0;for(const r of [-1.2,1.2]){const x=st.x+Math.sin(st.h)*r,z=st.z+Math.cos(st.h)*r,i=mn++%600;mp[i]=[x,heightAt(x,z)+.04,z,st.h];put(i,...mp[i],1)}}
+const fixMarks=()=>mp.forEach((m,i)=>{if(Math.abs(heightAt(m[0],m[2])+.04-m[1])>.12)put(i,...m,0)});
+const wm=new T.MeshBasicMaterial({color:0x8fd0e8}),drops=[...Array(40)].map(()=>{const m=mesh(pebble,wm,scene,0,-20,0);m.scale.set(.03,.09,.03);return m});let di=0;
+const person=group(scene),skin=std(0xc98d62),vest=std(0xff7a00),jeans=std(0x2c4a70);person.visible=false;
+box(.3,.6,.45,vest,person,0,1.15,0);mesh(new T.SphereGeometry(.17,12,9),skin,person,0,1.65,0);cyl(.19,.12,paint,person,0,1.8,0);
+const limbs=[[-.13,.85,jeans,.85],[.13,.85,jeans,.85],[.3,1.4,vest,.62],[-.3,1.4,vest,.62]].map(([z,y,m,l])=>{const g=group(person,0,y,z);box(.17,l,.16,m,g,0,-l/2,0);return g});
+let walk=0;
 function mudVol(){let v=0;for(let i=0;i<pos.count;i++)if(clean(pos.getX(i),pos.getZ(i)))v+=Math.max(0,pos.getY(i)-BED);return v}
 const MUD=mudVol();
 /* Keadaan dan UI */
@@ -129,12 +147,15 @@ snd={out,buf,eng,lp,o1,o2,o3,lfo,ex,exf,hy,h1,gain,filt}}
 function clank(v){const t=au.currentTime,g=snd.gain(v);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.18);
 const base=260+Math.random()*180;for(const r of [1,2.76,5.4]){const o=au.createOscillator();o.type='triangle';o.frequency.value=base*r;o.connect(g);o.start(t);o.stop(t+.2)}
 const n=au.createBufferSource();n.buffer=snd.buf;n.connect(snd.filt('bandpass',2500,g));n.start(t,Math.random()*.8,.05);n.onended=()=>setTimeout(()=>g.disconnect(),300)}
+function thud(v){const t=au.currentTime,g=snd.gain(v);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);
+const o=au.createOscillator();o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(42,t+.14);o.connect(g);o.start(t);o.stop(t+.17);
+const n=au.createBufferSource();n.buffer=snd.buf;n.connect(snd.filt('lowpass',380,g));n.start(t,Math.random()*.8,.08);n.onended=()=>setTimeout(()=>g.disconnect(),300)}
 function sound(dt){if(!au||!snd)return;rev+=(effort-rev)*Math.min(1,dt*3);const t=au.currentTime,set=(p,v)=>p.setTargetAtTime(v,t,.08),f=36+rev*30;
 set(snd.o1.frequency,f);set(snd.o2.frequency,f*1.5);set(snd.o3.frequency,f*2.02);set(snd.lfo.frequency,f/3);
-set(snd.lp.frequency,320+rev*900);set(snd.eng.gain,.2+rev*.3);set(snd.exf.frequency,500+rev*1500);set(snd.ex.gain,.12+rev*.25);
+set(snd.lp.frequency,320+rev*900);set(snd.eng.gain,.16+rev*.45);set(snd.exf.frequency,500+rev*1500);set(snd.ex.gain,.12+rev*.25);
 set(snd.hy.gain,arm*.09);set(snd.h1.frequency,380+arm*260);
 const move=Math.max(Math.abs(st.v)/3,Math.abs(st.w)/.9);clk-=dt;
-if(clk<=0){if(move>.08){clank(.05+Math.random()*.07);clk=.09+.1*(1-Math.min(1,move))+Math.random()*.05}else if(arm>.3){clank(.03+Math.random()*.03);clk=.4+Math.random()*.7}else clk=.1}
+if(clk<=0){if(move>.08){thud(.5+Math.random()*.25);if(Math.random()<.25)clank(.03);clk=.3-.1*Math.min(1,move)}else if(arm>.3){clank(.03+Math.random()*.03);clk=.4+Math.random()*.7}else clk=.1}
 set(snd.out.threshold,-18)}
 const play=()=>{if(!mute)audioStart();else au=au&&(au.suspend(),au);ov.hidden=true;$('#hud').hidden=false;running=started=true};
 const menu=()=>show('Excavator Simulator 3D','<p>Mod bebas: bersihkan sungai dan keluarkan lumpur.</p>',[['Main',play],['Tetapan',()=>settings(menu)]]);
@@ -148,9 +169,11 @@ el.onpointerdown=e=>{id=e.pointerId;el.setPointerCapture(id);mv(e)};el.onpointer
 const JL=joystick('#joyL'),JR=joystick('#joyR');
 const held=new Set(),keys={KeyW:'fw',KeyS:'bk',KeyA:'tl',KeyD:'tr',KeyQ:'swL',KeyE:'swR',KeyR:'bmU',KeyF:'bmD',KeyT:'stO',KeyG:'stI',KeyZ:'bkC',KeyX:'bkO'};
 function clearInput(){held.clear();for(const j of [JL,JR])j.stop();document.querySelectorAll('.on').forEach(b=>b.classList.remove('on'))}
-const cam={yaw:.6,pitch:.42,d:14,mode:0};
-const camSet=m=>{cam.mode=m%4;glass.visible=man.visible=cam.mode!=3;camera.fov=cam.mode==3?75:55;camera.updateProjectionMatrix();[cam.yaw,cam.pitch,cam.d]=[[.6,.42,14],[1.57,.2,13],[0,1.1,18],[0,0,14]][cam.mode]};
-const UI={cockpit:()=>camSet(cam.mode==3?0:3),arm:()=>{long=!long;setArm()},pause,cam:()=>camSet(cam.mode+1),reset:()=>camSet(0)};
+let foot=false;const cam={look:0,yaw:.6,pitch:.42,d:14,mode:0};
+const camSet=m=>{cam.mode=m%(foot?3:4);cam.look=0;glass.visible=cam.mode!=3;man.visible=!foot&&cam.mode!=3;camera.fov=cam.mode==3?75:55;camera.updateProjectionMatrix();[cam.yaw,cam.pitch,cam.d]=[[.6,.42,14],[1.57,.2,13],[0,1.1,18],[0,0,14]][cam.mode]};
+const UI={cockpit:()=>{if(foot)return;if(cam.mode!=3)camSet(3);else if(!cam.look)cam.look=Math.PI/2;else if(cam.look>0)cam.look=-Math.PI/2;else camSet(0)},
+exit:()=>{const p=person.position;if(foot&&Math.hypot(p.x-st.x,p.z-st.z)>4){const b=$('[data-ui=exit]');b.textContent='Dekati dulu';setTimeout(()=>b.textContent=foot?'Naik':'Keluar',1200);return}
+foot=!foot;if(foot){p.x=st.x-Math.sin(st.h)*2.6;p.z=st.z-Math.cos(st.h)*2.6}camSet(0);if(foot)cam.d=8;person.visible=foot;$('[data-ui=exit]').textContent=foot?'Naik':'Keluar'},arm:()=>{long=!long;setArm()},pause,cam:()=>camSet(cam.mode+1),reset:()=>camSet(0)};
 document.querySelectorAll('[data-ui]').forEach(b=>b.onclick=()=>UI[b.dataset.ui]());
 addEventListener('keydown',e=>{if(keys[e.code])held.add(keys[e.code]);if(e.repeat)return;
 if(e.code=='KeyC')UI.cam();if(e.code=='KeyV')UI.reset();if((e.code=='KeyP'||e.code=='Escape')&&started)running?pause():play()});
@@ -168,15 +191,19 @@ cv.onwheel=e=>cam.d=clamp(cam.d+e.deltaY*.01,6,35);
 
 /* Kemas kini */
 const axis=(p,n)=>(held.has(p)?1:0)-(held.has(n)?1:0),v3=new T.Vector3(),CAP=2;
-function move(dt){const drive=axis('fw','bk'),turn=axis('tl','tr'),ctl=v=>clamp(Math.abs(v)<.12?0:v,-1,1),
+function move(dt){let drive=axis('fw','bk'),turn=axis('tl','tr'),ctl=v=>clamp(Math.abs(v)<.12?0:v,-1,1),
 swing=ctl(axis('swL','swR')-JL.x),out=ctl(axis('stO','stI')-JL.y),lift=ctl(axis('bmU','bmD')+JR.y),open=ctl(axis('bkO','bkC')+JR.x);
 arm=Math.max(Math.abs(swing),Math.abs(out),Math.abs(lift),Math.abs(open));effort=Math.min(1,Math.max(arm,Math.abs(drive),Math.abs(turn)));
+if(foot){const f=clamp(drive-JL.y,-1,1),r=clamp(JL.x-turn,-1,1),a=st.h+cam.yaw,dx=(Math.cos(a)*f+Math.sin(a)*r)*2.6*dt,dz=(-Math.sin(a)*f+Math.cos(a)*r)*2.6*dt,p=person.position,x=clamp(p.x+dx,-27,7.6),z=clamp(p.z+dz,-28,28);
+if(Math.hypot(x-st.x,z-st.z)>1.9){p.x=x;p.z=z}const m=Math.abs(f)+Math.abs(r)>.1;if(m){person.rotation.y=Math.atan2(-dz,dx);walk+=dt*9}
+p.y=heightAt(p.x,p.z);limbs.forEach((l,i)=>l.rotation.z=m?Math.sin(walk)*(i==1||i==2?-.6:.6):0);drive=turn=swing=out=lift=open=0}
+pedals.forEach((g,i)=>g.rotation.z=-clamp(drive+(i?-turn:turn),-1,1)*.35);
 levers[0].rotation.set(-swing*.45,0,-out*.45);levers[1].rotation.set(open*.45,0,lift*.45);
 const k=Math.min(1,dt*5);
 st.v+=(drive*3-st.v)*k;st.w+=(turn*.9-st.w)*k;st.h+=st.w*dt;
 const nx=st.x+Math.cos(st.h)*st.v*dt,nz=st.z-Math.sin(st.h)*st.v*dt;
 if(nx>-26&&nx<6&&Math.abs(nz)<26){st.x=nx;st.z=nz}else st.v=0;
-for(const s of [-1,1])phase[s]+=(st.v+s*st.w*1.2)*dt;
+mark(Math.abs(st.v)*dt+Math.abs(st.w)*dt);for(const s of [-1,1])phase[s]+=(st.v+s*st.w*1.2)*dt;
 for(const {w,s} of wheels)w.rotation.y=-phase[s]/.4;
 st.sw+=swing*.8*dt;st.b=clamp(st.b+lift*.55*dt,-.35,1.15);st.s=clamp(st.s+out*.7*dt,-2.5,-.4);st.k=clamp(st.k+open*1.2*dt,-2.4,1.1);
 const at=(f,r)=>heightAt(st.x+Math.cos(st.h)*f+Math.sin(st.h)*r,st.z-Math.sin(st.h)*f+Math.cos(st.h)*r);
@@ -189,21 +216,22 @@ function work(dt){const angle=st.b+st.s+st.k,pouring=Math.cos(angle)>.35;
 if(!pouring){let budget=Math.min(CAP-load,2.5*dt);
 for(const [x,y] of [[1.35,0],[.85,.45],[.4,.8]])for(const z of [-.4,0,.4]){if(budget<=1e-5)break;bucket.localToWorld(v3.set(x,y,z));
 if(v3.y<heightAt(v3.x,v3.z)-.02){each(v3.x,v3.z,.6,n=>{const h=pos.getY(n),drop=Math.min(h-Math.max(v3.y,DEEP),budget/(CELL*CELL),dt*4);
-if(drop>0){setH(n,h-drop);budget-=drop*CELL*CELL;load+=drop*CELL*CELL}});if(Math.random()<.15)spray(v3)}}}
+if(drop>0){wet[n]=0;if(river(pos.getX(n))){muddy=true;drip=6}setH(n,h-drop);budget-=drop*CELL*CELL;load+=drop*CELL*CELL}});if(Math.random()<.15)spray(v3)}}}
 else if(load>0){const q=Math.min(load,1.4*dt);load-=q;bucket.localToWorld(v3.set(.7,.2,0));spray(v3);
-let sum=0;const list=[];each(v3.x,v3.z,1,(n,d)=>{list.push([n,1-d]);sum+=1-d});for(const [n,w] of list)setH(n,pos.getY(n)+q*w/sum/(CELL*CELL))}
+let sum=0;const list=[];each(v3.x,v3.z,1,(n,d)=>{list.push([n,1-d]);sum+=1-d});for(const [n,w] of list)if(muddy&&!river(pos.getX(n)))wet[n]=1;for(const [n,w] of list)setH(n,pos.getY(n)+q*w/sum/(CELL*CELL))}
 soil.visible=load>.02;soil.scale.set(.8+load*.2,.2+load*.3,1);
 }
 let last=0,tick=0;
 function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000||0);last=t;
 if(running){move(dt);work(dt);sound(dt);
-for(const c of clods){if(c.position.y<-10)continue;c.userData.v-=12*dt;c.position.y+=c.userData.v*dt;if(c.position.y<heightAt(c.position.x,c.position.z))c.position.y=-20}
+if(load<.02)muddy=false;else if(muddy&&(drip-=dt)>0){const d=drops[di++%40];bucket.localToWorld(d.position.set(.2+Math.random(),.25,Math.random()-.5));d.userData.v=0}
+for(const c of [...clods,...drops]){if(c.position.y<-10)continue;c.userData.v-=12*dt;c.position.y+=c.userData.v*dt;if(c.position.y<heightAt(c.position.x,c.position.z))c.position.y=-20}
 if((tick+=dt)>.25){tick=0;if(dirty){geo.computeVertexNormals();pos.needsUpdate=geo.attributes.color.needsUpdate=geo.attributes.normal.needsUpdate=true;dirty=false}
-riceUpdate();const p=clamp(1-mudVol()/MUD,0,1);$('#money').textContent=Math.round(p*100)+'%';$('#obj').textContent='Lumpur sungai dibersihkan';$('#prog').value=p;$('#load').textContent=`Bucket ${load.toFixed(1)} / ${CAP} m³`}
+riceUpdate();fixMarks();const p=clamp(1-mudVol()/MUD,0,1);$('#money').textContent=Math.round(p*100)+'%';$('#obj').textContent='Lumpur sungai dibersihkan';$('#prog').value=p;$('#load').textContent=`Bucket ${load.toFixed(1)} / ${CAP} m³`}
 if(dirty){pos.needsUpdate=geo.attributes.color.needsUpdate=true}}
-const c=ex.position;
+const c=foot?person.position:ex.position;
 if(cam.mode==3){const p=.38+cam.pitch;turret.localToWorld(camera.position.set(.15,2.08,-.7));
-camera.lookAt(turret.localToWorld(v3.set(.15+Math.cos(cam.yaw)*Math.cos(p)*5,2.08-Math.sin(p)*5,-.7+Math.sin(cam.yaw)*Math.cos(p)*5)))}
+camera.lookAt(turret.localToWorld(v3.set(.15+Math.cos(cam.yaw+cam.look)*Math.cos(p)*5,2.08-Math.sin(p)*5,-.7+Math.sin(cam.yaw+cam.look)*Math.cos(p)*5)))}
 else{const yaw=st.h+cam.yaw,r=Math.cos(cam.pitch)*cam.d;camera.position.set(c.x-Math.cos(yaw)*r,c.y+1.5+Math.sin(cam.pitch)*cam.d,c.z+Math.sin(yaw)*r);camera.lookAt(c.x,c.y+1.5,c.z)}
 sun.position.set(c.x+15,25,c.z+10);sun.target.position.copy(c);R.render(scene,camera)}
 move(1);work(0);menu();requestAnimationFrame(loop);
