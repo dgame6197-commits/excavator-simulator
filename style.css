@@ -20,3 +20,4 @@ h1{font-size:28px;line-height:1.1}p{font-weight:400}
 #drive{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:grid;grid-template-columns:repeat(3,48px);grid-auto-rows:48px;gap:4px}
 #drive button{padding:0}#drive button:first-child{grid-column:2}
 @media(min-width:600px){.joy{bottom:14px}}
+#cam{left:8px;justify-content:flex-end;flex-wrap:wrap;pointer-events:none}#cam button{pointer-events:auto}
