@@ -1,14 +1,14 @@
 'use strict';
 const T=THREE,$=q=>document.querySelector(q),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-const R=new T.WebGLRenderer({antialias:true});
-R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+const HP=matchMedia('(pointer:coarse)').matches,R=new T.WebGLRenderer({antialias:!HP});
+R.setPixelRatio(Math.min(devicePixelRatio,HP?1:1.5));R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
 document.body.prepend(R.domElement);
 const scene=new T.Scene();scene.background=new T.Color(0x9fc9e8);scene.fog=new T.Fog(0x9fc9e8,45,110);
 const camera=new T.PerspectiveCamera(55,1,.1,300);
 const resize=()=>{R.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()};
 addEventListener('resize',resize);resize();
 scene.add(new T.HemisphereLight(0xdcefff,0x6b4a2b,.7));
-const sun=new T.DirectionalLight(0xfff0d0,.95);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0008;
+const sun=new T.DirectionalLight(0xfff0d0,.95);sun.castShadow=true;sun.shadow.mapSize.setScalar(HP?512:1024);sun.shadow.bias=-.0008;
 Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20,far:80});scene.add(sun,sun.target);
 
 function tex(base,n,rep){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle=base;g.fillRect(0,0,256,256);
@@ -24,20 +24,19 @@ const cyl=(r,l,m,p,x,y,z)=>mesh(new T.CylinderGeometry(r,r,l,14),m,p,x,y,z);
 const group=(p,x=0,y=0,z=0)=>{const g=new T.Group();g.position.set(x,y,z);p.add(g);return g};
 
 /* Tanah: peta ketinggian yang benar-benar diubah */
-const SIZE=60,N=150,CELL=SIZE/N,DEEP=-4;
+const SIZE=60,N=120,CELL=SIZE/N,DEEP=-4,BED=-2.4;
 const geo=new T.PlaneGeometry(SIZE,SIZE,N,N);geo.rotateX(-Math.PI/2);
 const pos=geo.attributes.position,col=new Float32Array(pos.count*3);geo.setAttribute('color',new T.BufferAttribute(col,3));
-const zones=[{x:10,z:0,w:5,d:5},{x:0,z:11,w:12,d:2},{x:-10,z:8,w:6,d:6},{x:4,z:-9,w:4,d:3},{x:-11,z:-7,w:8,d:8}];
-const inZone=(x,z,a)=>Math.abs(x-a.x)<a.w/2&&Math.abs(z-a.z)<a.d/2;
+const river=x=>x>8&&x<18,paddy=(x,z)=>x>-27&&x<-9&&Math.abs(z)<24,clean=(x,z)=>x>8.5&&x<17.5&&Math.abs(z)<10;
 function paintV(i){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
-let c=inZone(x,z,{x:12,z:-12,w:10,d:9})?[.85,.7,.42]:[.55,.36,.21];const k=y<0?Math.max(.45,1+y*.22):1+Math.min(y,2)*.08;
-col.set([c[0]*k,c[1]*k,c[2]*k],i*3)}
+const c=river(x)?(y>BED+.1?[.24,.19,.11]:[.72,.62,.42]):paddy(x,z)&&y<0?[.33,.27,.14]:[.52,.38,.2];
+const k=y<0?Math.max(.65,1+y*.1):1+Math.min(y,2)*.1;col.set([c[0]*k,c[1]*k,c[2]*k],i*3)}
 for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);let h=0;
-for(const [a,b,H,r] of [[-6,15,2,4],[15,-13,1.6,4],[18,12,2.4,5]])h+=Math.max(0,H*(1-Math.hypot(x-a,z-b)/r));
-if(inZone(x,z,zones[4]))h+=1.2*Math.max(0,Math.sin(x*1.6)*Math.sin(z*1.6));
+if(river(x))h=-1.3+.3*Math.sin(x*1.7)*Math.sin(z*.9);
+else if(paddy(x,z))h=(Math.abs(z)%8<.6||(x+27)%6<.6)?.3:-.2;
 pos.setY(i,h);paintV(i)}
 geo.computeVertexNormals();
-const ground=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,map:tex('#e8e0d8',5000,14),roughness:1}));
+const ground=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,map:tex('#e8e0d8',3000,14),roughness:1}));
 ground.receiveShadow=true;ground.frustumCulled=false;scene.add(ground);
 let dirty=false;
 function each(x,z,r,fn){const g=v=>clamp(Math.round((v+SIZE/2)/CELL),0,N),r2=Math.ceil(r/CELL),cx=g(x),cz=g(z);
@@ -70,9 +69,9 @@ for(const x of [-.33,1.23])box(.03,1.4,.94,glass,turret,x,1.55,-.7);
 box(.4,.5,.45,dark,turret,.15,1.05,-.7);cyl(.14,.45,std(0xff7a00),turret,.2,1.6,-.7);mesh(new T.SphereGeometry(.14),std(0x8a5a3c),turret,.2,1.97,-.7);
 cyl(.09,.14,std(0xff8800),turret,.1,2.45,-.7);
 for(const z of [-1,-.4,.95])box(.1,.16,.22,lamp,turret,1.35,z>0?.45:2.25,z);
-function beam(p,len,h,w){box(len,h,w,paint,p,len/2,0,0);for(const x of [0,len]){cyl(h*.55,w+.14,steel,p,x,0,0).rotation.x=Math.PI/2}}
-const boom=group(turret,.8,.55,.4);beam(boom,4.2,.42,.38);
-const stick=group(boom,4.2,0,0);beam(stick,3.2,.3,.3);
+function beam(p,len,h,w){const m=box(len,h,w,paint,p,len/2,0,0),[,e]=[0,len].map(x=>{const c=cyl(h*.55,w+.14,steel,p,x,0,0);c.rotation.x=Math.PI/2;return c});return L=>{m.scale.x=L/len;m.position.x=L/2;e.position.x=L}}
+const boom=group(turret,.8,.55,.4);const setBoom=beam(boom,4.2,.42,.38);
+const stick=group(boom,4.2,0,0);const setStick=beam(stick,3.2,.3,.3);
 const bucket=group(stick,3.2,0,0);
 function profile(pts,depth,z){const s=new T.Shape(pts.map(p=>new T.Vector2(...p)));mesh(new T.ExtrudeGeometry(s,{depth,bevelEnabled:false}),steel,bucket,0,0,z)}
 const out=[[0,0],[0,.55],[.4,.82],[1.2,.05]];
@@ -81,50 +80,37 @@ for(const z of [-.6,.55])profile(out,.05,z);
 for(let i=0;i<5;i++)box(.28,.07,.09,chrome,bucket,1.3,.03,-.44+i*.22);
 const soil=mesh(new T.SphereGeometry(.5,10,7),dirt,bucket,.55,.3,0);
 const rams=[[turret,[1.5,.3,.4],boom,[1.8,-.2,0]],[boom,[1.6,.45,0],stick,[-.05,.4,0]],[stick,[.6,.35,0],bucket,[.15,.45,0]]].map(([a,p,b,q])=>({a,p:new T.Vector3(...p),b,q:new T.Vector3(...q),o:cyl(.11,1,dark,scene),i:cyl(.06,1,chrome,scene)}));
+let long=true;function setArm(){const a=long?6.6:4.2,b=long?5:3.2;setBoom(a);setStick(b);stick.position.x=a;bucket.position.x=b}setArm();
 const UP=new T.Vector3(0,1,0);
 function hydraulics(){for(const r of rams){const a=r.a.localToWorld(r.p.clone()),b=r.b.localToWorld(r.q.clone()),d=b.sub(a),L=d.length();d.normalize();
 for(const [m,f,l] of [[r.o,.3,.6],[r.i,.7,.6]]){m.position.copy(a).addScaledVector(d,L*f);m.scale.y=L*l;m.quaternion.setFromUnitVectors(UP,d)}}}
 
 /* Persekitaran */
-for(let i=0;i<60;i++){const a=i*2.4,r=24+i%5,x=Math.cos(a)*r,z=Math.sin(a)*r;cyl(.2,1.6,std(0x5b3a22),scene,x,.8,z);mesh(new T.ConeGeometry(1.2,3,8),std(0x2f6b32),scene,x,2.9,z)}
-const tuft=new T.ConeGeometry(.12,.4,4),grass=std(0x5d8a34);
-for(let i=0;i<300;i++){const a=Math.random()*7,r=20+Math.random()*9;mesh(tuft,grass,scene,Math.cos(a)*r,.2,Math.sin(a)*r).castShadow=false}
+const water=(x,y,w,d,c,o)=>{const m=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshStandardMaterial({color:c,transparent:true,opacity:o,roughness:.15,metalness:.3,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(x,y,0);scene.add(m)};
+water(13,-.45,10,60,0x4f7f86,.6);water(-18,-.08,18,48,0x8fb8a8,.35);
+const dummy=new T.Object3D();
+function many(g,m,list){const im=new T.InstancedMesh(g,m,list.length);list.forEach(([x,y,z,k=1],i)=>{dummy.position.set(x,y,z);dummy.scale.setScalar(k);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix)});im.frustumCulled=false;scene.add(im);return im}
+const trees=[...Array(36)].map((_,i)=>[i%2?21+i%3*2:-6+i%5*2.5,0,i%2?-27+i*1.5:(i%4<2?-27:27)]);
+many(new T.CylinderGeometry(.2,.25,1.6,6),std(0x5b3a22),trees.map(([x,,z])=>[x,.8,z]));
+many(new T.ConeGeometry(1.2,3,7),std(0x2f6b32),trees.map(([x,,z])=>[x,2.9,z]));
+const rice=[];for(let x=-26;x<-9.5;x+=.8)for(let z=-23;z<24;z+=1.1)if(Math.abs(z)%8>.8&&(x+27)%6>.8)rice.push([x,0,z]);
+const padi=many(new T.ConeGeometry(.18,.6,4),std(0x8fbf2f),rice);
+function riceUpdate(){rice.forEach(([x,,z],i)=>{const h=heightAt(x,z);dummy.position.set(x,h+.3,z);dummy.scale.setScalar(Math.abs(h+.2)<.15?1:0);dummy.updateMatrix();padi.setMatrixAt(i,dummy.matrix)});padi.instanceMatrix.needsUpdate=true}
+riceUpdate();
 const pebble=new T.DodecahedronGeometry(1);
-for(let i=0;i<120;i++){const x=Math.random()*50-25,z=Math.random()*50-25;if(zones.some(a=>inZone(x,z,a)))continue;mesh(pebble,rock,scene,x,heightAt(x,z),z).scale.setScalar(.05+Math.random()*.14)}
-for(let v=-29;v<=29;v+=2)for(const [x,z,q] of [[v,-29,0],[v,29,0],[-29,v,1],[29,v,1]]){const g=group(scene,x,0,z);g.rotation.y=q*Math.PI/2;box(.1,1.2,.1,steel,g,-1,.6,0);for(const y of [.6,1.1])box(2,.12,.05,std(0xe8622a),g,0,y,0)}
-function sign(text,x,z){const c=document.createElement('canvas');c.width=256;c.height=96;const g=c.getContext('2d');g.fillStyle='#f2b705';g.fillRect(0,0,256,96);g.fillStyle='#111';g.font='bold 30px sans-serif';g.textAlign='center';g.fillText(text,128,58);
-cyl(.06,1.2,steel,scene,x,.6,z);const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c)}));s.position.set(x,1.6,z);s.scale.set(2,.75,1);scene.add(s)}
-sign('LUBANG',12.8,-2.8);sign('PARIT',6.5,12.5);sign('BUANG TANAH',-13.2,11.5);sign('RATAKAN',-15.3,-11.3);sign('AWAS JENTERA',0,-14);
-const truck=group(scene,4,0,-9);
-box(5.8,.35,1.8,dark,truck,.7,.85,0);box(4,.15,2.8,steel,truck,0,1.25,0);
-for(const z of [-1.4,1.4])box(4,.9,.12,paint,truck,0,1.75,z);for(const x of [-2,2])box(.12,.9,2.8,paint,truck,x,1.75,0);
-box(1.6,1.8,2.4,std(0x2868a8,.4,.4),truck,3.1,1.9,0);box(.05,.7,2,glass,truck,3.93,2.3,0);
-for(const x of [-1.3,.3,3.1])for(const z of [-1.2,1.2])cyl(.65,.5,dark,truck,x,.65,z).rotation.x=Math.PI/2;
-const heap=mesh(new T.ConeGeometry(1.3,1,16),dirt,truck,0,1.4,0);
-const marker=new T.LineLoop(new T.BufferGeometry(),new T.LineBasicMaterial({color:0x39ff88}));marker.frustumCulled=false;scene.add(marker);
-const clods=[...Array(40)].map(()=>{const m=mesh(pebble,dirt,scene,0,-20,0);m.scale.setScalar(.1);return m});let ci=0;
-
-/* Keadaan, misi, UI */
-let save={money:0,done:[]};try{save={...save,...JSON.parse(localStorage.getItem('exsim'))}}catch(e){}
-const store=()=>{try{localStorage.setItem('exsim',JSON.stringify(save))}catch(e){}};
-const M=[['Korek lubang sedalam 1.5 m',500],['Korek parit (60% kawasan, dalam 0.6 m)',800],['Pindahkan 6 m³ ke zon buang',700],['Muatkan 6 m³ ke dalam lori',1000],['Ratakan kawasan (90% rata)',1200]];
-let mi=0,prog=0,moved=0,truckLoad=0,load=0,running=false,started=false;
-const st={x:0,z:0,h:0,v:0,w:0,sw:0,b:.7,s:-1.4,k:-.8};
-function setMission(i){mi=i;moved=truckLoad=prog=0;const a=zones[i],p=[];
-for(const [ax,az,bx,bz] of [[-1,-1,1,-1],[1,-1,1,1],[1,1,-1,1],[-1,1,-1,-1]])for(let t=0;t<12;t++){const x=a.x+a.w/2*(ax+(bx-ax)*t/12),z=a.z+a.d/2*(az+(bz-az)*t/12);p.push(new T.Vector3(x,Math.max(0,heightAt(x,z))+(i==3?2.6:.12),z))}
-marker.geometry.dispose();marker.geometry=new T.BufferGeometry().setFromPoints(p)}
-function progress(){const a=zones[mi];let n=0,ok=0,low=0;
-if(mi==2)return moved/6;if(mi==3)return truckLoad/6;
-each(a.x,a.z,Math.hypot(a.w,a.d)/2,i=>{if(!inZone(pos.getX(i),pos.getZ(i),a))return;const h=pos.getY(i);n++;low=Math.min(low,h);if(mi==1?h<-.6:Math.abs(h)<.2)ok++});
-return mi==0?-low/1.5:ok/n/(mi==1?.6:.9)}
+const clods=[...Array(24)].map(()=>{const m=mesh(pebble,dirt,scene,0,-20,0);m.scale.setScalar(.12);return m});let ci=0;
+function mudVol(){let v=0;for(let i=0;i<pos.count;i++)if(clean(pos.getX(i),pos.getZ(i)))v+=Math.max(0,pos.getY(i)-BED);return v}
+const MUD=mudVol();
+/* Keadaan dan UI */
+let load=0,running=false,started=false;
+const st={x:0,z:0,h:0,v:0,w:0,sw:0,b:.6,s:-1.4,k:-.8};
 const ov=$('#screen'),panel=$('#panel');
 function show(title,html,btns){running=false;clearInput();ov.hidden=false;panel.innerHTML=`<h1>${title}</h1>${html}`;
 for(const [t,f] of btns){const b=document.createElement('button');b.textContent=t;b.onclick=f;panel.append(b)}}
 const play=()=>{ov.hidden=true;$('#hud').hidden=false;running=started=true};
-const menu=()=>show('Excavator Simulator 3D<br><small>Crawler Edition</small>',`<p>Wang anda: RM${save.money}</p>`,[['Main',play],['Pilih misi',missions],['Tetapan',()=>settings(menu)]]);
-const missions=()=>show('Pilih misi','',[...M.map((m,i)=>[`${save.done.includes(i)?'✓ ':''}${m[0]} (RM${m[1]})`,()=>{setMission(i);play()}]),['Kembali',menu]]);
-const pause=()=>show('Dijeda','<p>W/S gerak, A/D belok, Q/E kabin, R/F boom, T/G stick, Z/X tutup/buka bucket, C kamera, V reset.</p>',[['Sambung',play],['Pilih misi',missions],['Tetapan',()=>settings(pause)],['Menu utama',menu]]);
-const settings=back=>show('Tetapan','',[[`Bayang: ${sun.castShadow?'hidup':'mati'}`,()=>{sun.castShadow=!sun.castShadow;settings(back)}],['Padam kemajuan dan reset tapak',()=>{try{localStorage.removeItem('exsim')}catch(e){}location.reload()}],['Kembali',back]]);
+const menu=()=>show('Excavator Simulator 3D','<p>Mod bebas: bersihkan sungai dan keluarkan lumpur.</p>',[['Main',play],['Tetapan',()=>settings(menu)]]);
+const pause=()=>show('Dijeda','',[['Sambung',play],['Tetapan',()=>settings(pause)],['Menu utama',menu]]);
+const settings=back=>show('Tetapan','',[[`Bayang: ${sun.castShadow?'hidup':'mati'}`,()=>{sun.castShadow=!sun.castShadow;settings(back)}],['Reset tapak',()=>location.reload()],['Kembali',back]]);
 
 /* Input */
 const held=new Set(),keys={KeyW:'fw',KeyS:'bk',KeyA:'tl',KeyD:'tr',KeyQ:'swL',KeyE:'swR',KeyR:'bmU',KeyF:'bmD',KeyT:'stO',KeyG:'stI',KeyZ:'bkC',KeyX:'bkO'};
@@ -132,7 +118,7 @@ let joy={x:0,y:0},joyId=null;const knob=$('#joy i');
 function clearInput(){held.clear();joy={x:0,y:0};joyId=null;knob.style.transform='';document.querySelectorAll('.on').forEach(b=>b.classList.remove('on'))}
 const cam={yaw:.6,pitch:.42,d:14,mode:0};
 const camSet=m=>{cam.mode=m%3;[cam.yaw,cam.pitch,cam.d]=[[.6,.42,14],[1.57,.2,13],[0,1.1,18]][cam.mode]};
-const UI={pause,cam:()=>camSet(cam.mode+1),reset:()=>camSet(0)};
+const UI={arm:()=>{long=!long;setArm()},pause,cam:()=>camSet(cam.mode+1),reset:()=>camSet(0)};
 document.querySelectorAll('[data-ui]').forEach(b=>b.onclick=()=>UI[b.dataset.ui]());
 addEventListener('keydown',e=>{if(keys[e.code])held.add(keys[e.code]);if(e.repeat)return;
 if(e.code=='KeyC')UI.cam();if(e.code=='KeyV')UI.reset();if((e.code=='KeyP'||e.code=='Escape')&&started)running?pause():play()});
@@ -157,7 +143,7 @@ const axis=(p,n)=>(held.has(p)?1:0)-(held.has(n)?1:0),v3=new T.Vector3(),CAP=2;
 function move(dt){const drive=clamp(axis('fw','bk')-joy.y,-1,1),turn=clamp(axis('tl','tr')-joy.x,-1,1),k=Math.min(1,dt*5);
 st.v+=(drive*3-st.v)*k;st.w+=(turn*.9-st.w)*k;st.h+=st.w*dt;
 const nx=st.x+Math.cos(st.h)*st.v*dt,nz=st.z-Math.sin(st.h)*st.v*dt;
-if(Math.abs(nx)<26&&Math.abs(nz)<26&&!(nx>0&&nx<10&&nz>-12&&nz<-6)){st.x=nx;st.z=nz}else st.v=0;
+if(nx>-26&&nx<6&&Math.abs(nz)<26){st.x=nx;st.z=nz}else st.v=0;
 for(const s of [-1,1])phase[s]+=(st.v+s*st.w*1.2)*dt;
 for(const {w,s} of wheels)w.rotation.y=-phase[s]/.4;
 st.sw+=axis('swL','swR')*.8*dt;st.b=clamp(st.b+axis('bmU','bmD')*.55*dt,-.35,1.15);st.s=clamp(st.s+axis('stO','stI')*.7*dt,-2.5,-.4);st.k=clamp(st.k+axis('bkO','bkC')*1.2*dt,-2.4,1.1);
@@ -170,23 +156,20 @@ function spray(p){const c=clods[ci++%40];c.position.set(p.x+Math.random()*.6-.3,
 function work(dt){const angle=st.b+st.s+st.k,pouring=Math.cos(angle)>.35;
 if(!pouring){let budget=Math.min(CAP-load,2.5*dt);
 for(const [x,y] of [[1.35,0],[.85,.45],[.4,.8]])for(const z of [-.4,0,.4]){if(budget<=1e-5)break;bucket.localToWorld(v3.set(x,y,z));
-if(v3.y<heightAt(v3.x,v3.z)-.02){each(v3.x,v3.z,.5,n=>{const h=pos.getY(n),drop=Math.min(h-Math.max(v3.y,DEEP),budget/(CELL*CELL),dt*4);
+if(v3.y<heightAt(v3.x,v3.z)-.02){each(v3.x,v3.z,.6,n=>{const h=pos.getY(n),drop=Math.min(h-Math.max(v3.y,DEEP),budget/(CELL*CELL),dt*4);
 if(drop>0){setH(n,h-drop);budget-=drop*CELL*CELL;load+=drop*CELL*CELL}});if(Math.random()<.15)spray(v3)}}}
 else if(load>0){const q=Math.min(load,1.4*dt);load-=q;bucket.localToWorld(v3.set(.7,.2,0));spray(v3);
-if(inZone(v3.x,v3.z,zones[3])&&v3.y>1.3){truckLoad+=q}
-else{let sum=0;const list=[];each(v3.x,v3.z,1,(n,d)=>{list.push([n,1-d]);sum+=1-d});for(const [n,w] of list)setH(n,pos.getY(n)+q*w/sum/(CELL*CELL));if(inZone(v3.x,v3.z,zones[2]))moved+=q}}
+let sum=0;const list=[];each(v3.x,v3.z,1,(n,d)=>{list.push([n,1-d]);sum+=1-d});for(const [n,w] of list)setH(n,pos.getY(n)+q*w/sum/(CELL*CELL))}
 soil.visible=load>.02;soil.scale.set(.8+load*.2,.2+load*.3,1);
-heap.visible=truckLoad>0;const f=Math.min(1.4,truckLoad/6);heap.scale.set(1,f,1);heap.position.y=1.32+f/2}
+}
 let last=0,tick=0;
 function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000||0);last=t;
 if(running){move(dt);work(dt);
 for(const c of clods){if(c.position.y<-10)continue;c.userData.v-=12*dt;c.position.y+=c.userData.v*dt;if(c.position.y<heightAt(c.position.x,c.position.z))c.position.y=-20}
 if((tick+=dt)>.25){tick=0;if(dirty){geo.computeVertexNormals();pos.needsUpdate=geo.attributes.color.needsUpdate=geo.attributes.normal.needsUpdate=true;dirty=false}
-prog=Math.min(1,progress());
-$('#money').textContent='RM'+save.money;$('#obj').textContent=M[mi][0];$('#prog').value=prog;$('#load').textContent=`Bucket ${load.toFixed(1)} / ${CAP} m³`;
-if(prog>=1&&!save.done.includes(mi)){save.done.push(mi);save.money+=M[mi][1];store();show('Misi selesai',`<p>Ganjaran RM${M[mi][1]}</p>`,[['Misi seterusnya',missions],['Terus bermain',play]])}}
+riceUpdate();const p=clamp(1-mudVol()/MUD,0,1);$('#money').textContent=Math.round(p*100)+'%';$('#obj').textContent='Lumpur sungai dibersihkan';$('#prog').value=p;$('#load').textContent=`Bucket ${load.toFixed(1)} / ${CAP} m³`}
 if(dirty){pos.needsUpdate=geo.attributes.color.needsUpdate=true}}
 const yaw=st.h+cam.yaw,c=ex.position,r=Math.cos(cam.pitch)*cam.d;
 camera.position.set(c.x-Math.cos(yaw)*r,c.y+1.5+Math.sin(cam.pitch)*cam.d,c.z+Math.sin(yaw)*r);camera.lookAt(c.x,c.y+1.5,c.z);
 sun.position.set(c.x+15,25,c.z+10);sun.target.position.copy(c);R.render(scene,camera)}
-setMission(0);move(1);work(0);menu();requestAnimationFrame(loop);
+move(1);work(0);menu();requestAnimationFrame(loop);
