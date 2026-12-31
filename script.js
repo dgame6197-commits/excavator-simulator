@@ -1,15 +1,16 @@
 (()=>{
 'use strict';
 const T=THREE,$=q=>document.querySelector(q),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-const HP=matchMedia('(pointer:coarse)').matches,R=new T.WebGLRenderer({antialias:!HP});
-R.setPixelRatio(Math.min(devicePixelRatio,HP?1:1.5));R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+const HP=matchMedia('(pointer:coarse)').matches,R=new T.WebGLRenderer({antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,HP?1.5:2));R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.25;
 document.body.prepend(R.domElement);
 const scene=new T.Scene();scene.background=new T.Color(0x9fc9e8);scene.fog=new T.Fog(0x9fc9e8,45,110);
 const camera=new T.PerspectiveCamera(55,1,.1,300);
 const resize=()=>{R.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()};
 addEventListener('resize',resize);resize();
 scene.add(new T.HemisphereLight(0xdcefff,0x6b4a2b,.7));
-const sun=new T.DirectionalLight(0xfff0d0,.95);sun.castShadow=true;sun.shadow.mapSize.setScalar(HP?512:1024);sun.shadow.bias=-.0008;
+const sun=new T.DirectionalLight(0xfff0d0,.95);sun.castShadow=true;sun.shadow.mapSize.setScalar(HP?1024:2048);sun.shadow.bias=-.0008;
 Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20,far:80});scene.add(sun,sun.target);
 
 function tex(base,n,rep){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle=base;g.fillRect(0,0,256,256);
@@ -37,7 +38,7 @@ if(river(x))h=-1.3+.3*Math.sin(x*1.7)*Math.sin(z*.9);
 else if(paddy(x,z))h=(Math.abs(z)%8<.6||(x+27)%6<.6)?.3:-.2;
 pos.setY(i,h);paintV(i)}
 geo.computeVertexNormals();
-const ground=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,map:tex('#e8e0d8',3000,14),roughness:1}));
+const ground=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,map:tex('#e8e0d8',5000,14),bumpMap:tex('#888',4000,20),bumpScale:.08,roughness:1}));
 ground.receiveShadow=true;ground.frustumCulled=false;scene.add(ground);
 let dirty=false;
 function each(x,z,r,fn){const g=v=>clamp(Math.round((v+SIZE/2)/CELL),0,N),r2=Math.ceil(r/CELL),cx=g(x),cz=g(z);
@@ -47,6 +48,7 @@ function heightAt(x,z){const u=clamp((x+SIZE/2)/CELL,0,N-.001),v=clamp((z+SIZE/2
 return (h(i,j)*(1-a)+h(i+1,j)*a)*(1-b)+(h(i,j+1)*(1-a)+h(i+1,j+1)*a)*b}
 function setH(n,h){pos.setY(n,h);paintV(n);dirty=true}
 
+{const c=document.createElement('canvas');c.width=4;c.height=256;const g=c.getContext('2d'),l=g.createLinearGradient(0,0,0,256);l.addColorStop(0,'#3f7fc4');l.addColorStop(.7,'#cfe6f5');g.fillStyle=l;g.fillRect(0,0,4,256);scene.background=new T.CanvasTexture(c)}
 /* Excavator */
 const ex=group(scene);ex.rotation.order='YXZ';
 const links=[],wheels=[];
@@ -67,9 +69,10 @@ box(1.6,.25,1,paint,turret,.45,.7,-.7);box(1.6,.14,1.05,paint,turret,.45,2.3,-.7
 for(const x of [-.32,.4,1.22])for(const z of [-1.18,-.22])box(.08,1.5,.08,dark,turret,x,1.55,z);
 for(const z of [-1.19,-.21])box(1.52,1.4,.03,glass,turret,.45,1.55,z);
 for(const x of [-.33,1.23])box(.03,1.4,.94,glass,turret,x,1.55,-.7);
-box(.4,.5,.45,dark,turret,.15,1.05,-.7);cyl(.14,.45,std(0xff7a00),turret,.2,1.6,-.7);mesh(new T.SphereGeometry(.14),std(0x8a5a3c),turret,.2,1.97,-.7);
+const man=group(turret);box(.4,.5,.45,dark,man,.15,1.05,-.7);cyl(.14,.45,std(0xff7a00),man,.2,1.6,-.7);mesh(new T.SphereGeometry(.14),std(0x8a5a3c),man,.2,1.97,-.7);
 cyl(.09,.14,std(0xff8800),turret,.1,2.45,-.7);
 for(const z of [-1,-.4,.95])box(.1,.16,.22,lamp,turret,1.35,z>0?.45:2.25,z);
+const levers=[-1,-.4].map(z=>{box(.6,.4,.16,dark,turret,.6,1,z);const g=group(turret,.75,1.18,z);cyl(.025,.32,chrome,g,0,.16,0);mesh(new T.SphereGeometry(.065,12,9),std(0xd8261c,.2,.4),g,0,.34,0);return g});
 function beam(p,len,h,w){const m=box(len,h,w,paint,p,len/2,0,0),[,e]=[0,len].map(x=>{const c=cyl(h*.55,w+.14,steel,p,x,0,0);c.rotation.x=Math.PI/2;return c});return L=>{m.scale.x=L/len;m.position.x=L/2;e.position.x=L}}
 const boom=group(turret,.8,.55,.4);const setBoom=beam(boom,4.2,.42,.38);
 const stick=group(boom,4.2,0,0);const setStick=beam(stick,3.2,.3,.3);
@@ -114,26 +117,25 @@ const pause=()=>show('Dijeda','',[['Sambung',play],['Tetapan',()=>settings(pause
 const settings=back=>show('Tetapan','',[[`Bayang: ${sun.castShadow?'hidup':'mati'}`,()=>{sun.castShadow=!sun.castShadow;settings(back)}],['Reset tapak',()=>location.reload()],['Kembali',back]]);
 
 /* Input */
+function joystick(sel){const el=$(sel),knob=$(sel+' i');let id=null;const j={x:0,y:0,stop(){id=null;j.x=j.y=0;knob.style.transform=''}};
+const mv=e=>{if(e.pointerId!==id)return;const r=el.getBoundingClientRect();const x=(e.clientX-r.left-r.width/2)/45,y=(e.clientY-r.top-r.height/2)/45,l=Math.max(1,Math.hypot(x,y));j.x=x/l;j.y=y/l;knob.style.transform=`translate(${j.x*36}px,${j.y*36}px)`};
+el.onpointerdown=e=>{id=e.pointerId;el.setPointerCapture(id);mv(e)};el.onpointermove=mv;el.onpointerup=el.onpointercancel=e=>{if(e.pointerId===id)j.stop()};return j}
+const JL=joystick('#joyL'),JR=joystick('#joyR');
 const held=new Set(),keys={KeyW:'fw',KeyS:'bk',KeyA:'tl',KeyD:'tr',KeyQ:'swL',KeyE:'swR',KeyR:'bmU',KeyF:'bmD',KeyT:'stO',KeyG:'stI',KeyZ:'bkC',KeyX:'bkO'};
-let joy={x:0,y:0},joyId=null;const knob=$('#joy i');
-function clearInput(){held.clear();joy={x:0,y:0};joyId=null;knob.style.transform='';document.querySelectorAll('.on').forEach(b=>b.classList.remove('on'))}
+function clearInput(){held.clear();for(const j of [JL,JR])j.stop();document.querySelectorAll('.on').forEach(b=>b.classList.remove('on'))}
 const cam={yaw:.6,pitch:.42,d:14,mode:0};
-const camSet=m=>{cam.mode=m%3;[cam.yaw,cam.pitch,cam.d]=[[.6,.42,14],[1.57,.2,13],[0,1.1,18]][cam.mode]};
-const UI={arm:()=>{long=!long;setArm()},pause,cam:()=>camSet(cam.mode+1),reset:()=>camSet(0)};
+const camSet=m=>{cam.mode=m%4;glass.visible=man.visible=cam.mode!=3;camera.fov=cam.mode==3?75:55;camera.updateProjectionMatrix();[cam.yaw,cam.pitch,cam.d]=[[.6,.42,14],[1.57,.2,13],[0,1.1,18],[0,0,14]][cam.mode]};
+const UI={cockpit:()=>camSet(cam.mode==3?0:3),arm:()=>{long=!long;setArm()},pause,cam:()=>camSet(cam.mode+1),reset:()=>camSet(0)};
 document.querySelectorAll('[data-ui]').forEach(b=>b.onclick=()=>UI[b.dataset.ui]());
 addEventListener('keydown',e=>{if(keys[e.code])held.add(keys[e.code]);if(e.repeat)return;
 if(e.code=='KeyC')UI.cam();if(e.code=='KeyV')UI.reset();if((e.code=='KeyP'||e.code=='Escape')&&started)running?pause():play()});
 addEventListener('keyup',e=>held.delete(keys[e.code]));addEventListener('blur',clearInput);addEventListener('contextmenu',e=>e.preventDefault());
 document.querySelectorAll('[data-a]').forEach(b=>{const up=()=>{held.delete(b.dataset.a);b.classList.remove('on')};
 b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);held.add(b.dataset.a);b.classList.add('on')};b.onpointerup=b.onpointercancel=b.onlostpointercapture=up});
-const J=$('#joy');
-function joyMove(e){if(e.pointerId!==joyId)return;const r=J.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/50,y=(e.clientY-r.top-r.height/2)/50;const l=Math.max(1,Math.hypot(x,y));joy={x:x/l,y:y/l};knob.style.transform=`translate(${joy.x*40}px,${joy.y*40}px)`}
-J.onpointerdown=e=>{joyId=e.pointerId;J.setPointerCapture(joyId);joyMove(e)};J.onpointermove=joyMove;
-J.onpointerup=J.onpointercancel=e=>{if(e.pointerId!==joyId)return;joyId=null;joy={x:0,y:0};knob.style.transform=''};
 const fingers=new Map(),cv=R.domElement;
 cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);fingers.set(e.pointerId,[e.clientX,e.clientY])};
 cv.onpointermove=e=>{const p=fingers.get(e.pointerId);if(!p)return;const q=[e.clientX,e.clientY];
-if(fingers.size==1){cam.yaw-=(q[0]-p[0])*.008;cam.pitch=clamp(cam.pitch+(q[1]-p[1])*.005,.05,1.4)}
+if(fingers.size==1){cam.yaw-=(q[0]-p[0])*.008;cam.pitch=clamp(cam.pitch+(q[1]-p[1])*.005,cam.mode==3?-.6:.05,cam.mode==3?.7:1.4)}
 else{const o=[...fingers].find(f=>f[0]!==e.pointerId)[1],d=a=>Math.hypot(a[0]-o[0],a[1]-o[1]);cam.d=clamp(cam.d*d(p)/Math.max(1,d(q)),6,35)}
 fingers.set(e.pointerId,q)};
 cv.onpointerup=cv.onpointercancel=e=>fingers.delete(e.pointerId);
@@ -141,13 +143,16 @@ cv.onwheel=e=>cam.d=clamp(cam.d+e.deltaY*.01,6,35);
 
 /* Kemas kini */
 const axis=(p,n)=>(held.has(p)?1:0)-(held.has(n)?1:0),v3=new T.Vector3(),CAP=2;
-function move(dt){const drive=clamp(axis('fw','bk')-joy.y,-1,1),turn=clamp(axis('tl','tr')-joy.x,-1,1),k=Math.min(1,dt*5);
+function move(dt){const drive=axis('fw','bk'),turn=axis('tl','tr'),ctl=v=>clamp(Math.abs(v)<.12?0:v,-1,1),
+swing=ctl(axis('swL','swR')-JL.x),out=ctl(axis('stO','stI')-JL.y),lift=ctl(axis('bmU','bmD')+JR.y),open=ctl(axis('bkO','bkC')+JR.x);
+levers[0].rotation.set(-swing*.45,0,-out*.45);levers[1].rotation.set(open*.45,0,lift*.45);
+const k=Math.min(1,dt*5);
 st.v+=(drive*3-st.v)*k;st.w+=(turn*.9-st.w)*k;st.h+=st.w*dt;
 const nx=st.x+Math.cos(st.h)*st.v*dt,nz=st.z-Math.sin(st.h)*st.v*dt;
 if(nx>-26&&nx<6&&Math.abs(nz)<26){st.x=nx;st.z=nz}else st.v=0;
 for(const s of [-1,1])phase[s]+=(st.v+s*st.w*1.2)*dt;
 for(const {w,s} of wheels)w.rotation.y=-phase[s]/.4;
-st.sw+=axis('swL','swR')*.8*dt;st.b=clamp(st.b+axis('bmU','bmD')*.55*dt,-.35,1.15);st.s=clamp(st.s+axis('stO','stI')*.7*dt,-2.5,-.4);st.k=clamp(st.k+axis('bkO','bkC')*1.2*dt,-2.4,1.1);
+st.sw+=swing*.8*dt;st.b=clamp(st.b+lift*.55*dt,-.35,1.15);st.s=clamp(st.s+out*.7*dt,-2.5,-.4);st.k=clamp(st.k+open*1.2*dt,-2.4,1.1);
 const at=(f,r)=>heightAt(st.x+Math.cos(st.h)*f+Math.sin(st.h)*r,st.z-Math.sin(st.h)*f+Math.cos(st.h)*r);
 const a=at(1.6,-1.2),b=at(1.6,1.2),c=at(-1.6,-1.2),d=at(-1.6,1.2);
 ex.position.x=st.x;ex.position.z=st.z;ex.position.y+=((a+b+c+d)/4-ex.position.y)*k;ex.rotation.y=st.h;
@@ -170,8 +175,10 @@ for(const c of clods){if(c.position.y<-10)continue;c.userData.v-=12*dt;c.positio
 if((tick+=dt)>.25){tick=0;if(dirty){geo.computeVertexNormals();pos.needsUpdate=geo.attributes.color.needsUpdate=geo.attributes.normal.needsUpdate=true;dirty=false}
 riceUpdate();const p=clamp(1-mudVol()/MUD,0,1);$('#money').textContent=Math.round(p*100)+'%';$('#obj').textContent='Lumpur sungai dibersihkan';$('#prog').value=p;$('#load').textContent=`Bucket ${load.toFixed(1)} / ${CAP} m³`}
 if(dirty){pos.needsUpdate=geo.attributes.color.needsUpdate=true}}
-const yaw=st.h+cam.yaw,c=ex.position,r=Math.cos(cam.pitch)*cam.d;
-camera.position.set(c.x-Math.cos(yaw)*r,c.y+1.5+Math.sin(cam.pitch)*cam.d,c.z+Math.sin(yaw)*r);camera.lookAt(c.x,c.y+1.5,c.z);
+const c=ex.position;
+if(cam.mode==3){const p=.38+cam.pitch;turret.localToWorld(camera.position.set(.15,2.08,-.7));
+camera.lookAt(turret.localToWorld(v3.set(.15+Math.cos(cam.yaw)*Math.cos(p)*5,2.08-Math.sin(p)*5,-.7+Math.sin(cam.yaw)*Math.cos(p)*5)))}
+else{const yaw=st.h+cam.yaw,r=Math.cos(cam.pitch)*cam.d;camera.position.set(c.x-Math.cos(yaw)*r,c.y+1.5+Math.sin(cam.pitch)*cam.d,c.z+Math.sin(yaw)*r);camera.lookAt(c.x,c.y+1.5,c.z)}
 sun.position.set(c.x+15,25,c.z+10);sun.target.position.copy(c);R.render(scene,camera)}
 move(1);work(0);menu();requestAnimationFrame(loop);
 })();
