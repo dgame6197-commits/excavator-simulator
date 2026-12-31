@@ -21,3 +21,6 @@ h1{font-size:28px;line-height:1.1}p{font-weight:400}
 #drive button{padding:0}#drive button:first-child{grid-column:2}
 @media(min-width:600px){.joy{bottom:14px}}
 #cam{left:8px;justify-content:flex-end;flex-wrap:wrap;pointer-events:none}#cam button{pointer-events:auto}
+#act{position:fixed;left:50%;transform:translateX(-50%);bottom:190px;min-width:96px}
+#wheel{position:fixed;left:14px;bottom:20px;width:150px;height:150px;border-radius:50%;border:16px solid #151515;outline:2px solid #f2b705;touch-action:none;background:linear-gradient(#999,#999) center/100% 12px no-repeat,linear-gradient(#999,#999) center bottom/12px 50% no-repeat}
+#gas,#brk{position:fixed;bottom:20px;width:70px;padding:0}#gas{right:12px;height:120px}#brk{right:92px;height:80px}#gear{position:fixed;right:12px;bottom:150px}
