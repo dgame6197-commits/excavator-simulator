@@ -1,3 +1,4 @@
+(()=>{
 'use strict';
 const T=THREE,$=q=>document.querySelector(q),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const HP=matchMedia('(pointer:coarse)').matches,R=new T.WebGLRenderer({antialias:!HP});
@@ -173,3 +174,4 @@ const yaw=st.h+cam.yaw,c=ex.position,r=Math.cos(cam.pitch)*cam.d;
 camera.position.set(c.x-Math.cos(yaw)*r,c.y+1.5+Math.sin(cam.pitch)*cam.d,c.z+Math.sin(yaw)*r);camera.lookAt(c.x,c.y+1.5,c.z);
 sun.position.set(c.x+15,25,c.z+10);sun.target.position.copy(c);R.render(scene,camera)}
 move(1);work(0);menu();requestAnimationFrame(loop);
+})();
