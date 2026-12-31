@@ -8,12 +8,15 @@ button:active,button.on{background:#f2b705;color:#222}
 #top div{flex:1;background:#232826cc;padding:6px 10px;border-left:6px solid #f2b705}
 #top span,#top small{display:block}progress{width:100%;height:8px;accent-color:#f2b705}
 #money{background:#f2b705;color:#222;padding:9px}
-#cam{position:fixed;top:92px;right:8px;display:grid;gap:6px}
-#joy{position:fixed;left:18px;bottom:24px;width:128px;height:128px;border-radius:50%;background:#23282688;border:3px solid #f2b705;touch-action:none}
-#joy i{position:absolute;left:36px;top:36px;width:50px;height:50px;border-radius:50%;background:#f2b705}
-#pad{position:fixed;right:8px;bottom:12px;display:grid;grid-template-columns:repeat(2,92px);gap:6px}
-#pad button{height:46px;padding:2px;font-size:13px}
 #screen{position:fixed;inset:0;display:grid;place-items:center;background:#1b201e99}
 #panel{width:min(92vw,400px);max-height:92vh;overflow:auto;background:#232826;border-top:14px solid;border-image:repeating-linear-gradient(135deg,#f2b705 0 14px,#111 14px 28px) 14;padding:18px;display:grid;gap:9px}
 h1{font-size:28px;line-height:1.1}p{font-weight:400}
-@media(max-height:480px){#pad{grid-template-columns:repeat(4,76px)}#cam{top:80px}#joy{bottom:12px}}
+
+#cam{position:fixed;top:82px;right:8px;display:flex;gap:4px}#cam button{padding:6px 8px;font-size:12px}
+.joy{position:fixed;bottom:150px;width:118px;height:118px;border-radius:50%;background:#23282688;border:3px solid #f2b705;touch-action:none}
+.joy i{position:absolute;left:31px;top:31px;width:50px;height:50px;border-radius:50%;background:#f2b705}
+.joy span{position:absolute;bottom:100%;left:0;width:100%;text-align:center;font-size:11px;text-shadow:0 1px 3px #000}
+#joyL{left:12px}#joyR{right:12px}
+#drive{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:grid;grid-template-columns:repeat(3,48px);grid-auto-rows:48px;gap:4px}
+#drive button{padding:0}#drive button:first-child{grid-column:2}
+@media(min-width:600px){.joy{bottom:14px}}
