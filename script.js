@@ -109,12 +109,37 @@ const MUD=mudVol();
 let load=0,running=false,started=false;
 const st={x:0,z:0,h:0,v:0,w:0,sw:0,b:.6,s:-1.4,k:-.8};
 const ov=$('#screen'),panel=$('#panel');
-function show(title,html,btns){running=false;clearInput();ov.hidden=false;panel.innerHTML=`<h1>${title}</h1>${html}`;
+function show(title,html,btns){running=false;if(au)au.suspend();clearInput();ov.hidden=false;panel.innerHTML=`<h1>${title}</h1>${html}`;
 for(const [t,f] of btns){const b=document.createElement('button');b.textContent=t;b.onclick=f;panel.append(b)}}
-const play=()=>{ov.hidden=true;$('#hud').hidden=false;running=started=true};
+/* Bunyi */
+let au=null,snd,mute=false,effort=0,arm=0,rev=0,clk=0;
+function audioStart(){const AC=globalThis.AudioContext||globalThis.webkitAudioContext;if(!AC)return;if(au){au.resume();return}au=new AC();
+const out=au.createDynamicsCompressor();out.connect(au.destination);
+const gain=(v,to=out)=>{const g=au.createGain();g.gain.value=v;g.connect(to);return g};
+const filt=(type,f,to)=>{const n=au.createBiquadFilter();n.type=type;n.frequency.value=f;n.connect(to);return n};
+const osc=(type,f,to)=>{const o=au.createOscillator();o.type=type;o.frequency.value=f;o.connect(to);o.start();return o};
+const buf=au.createBuffer(1,au.sampleRate,au.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+const noise=to=>{const n=au.createBufferSource();n.buffer=buf;n.loop=true;n.connect(to);n.start();return n};
+const eng=gain(.2),lp=filt('lowpass',320,eng),chug=gain(.7,lp);
+const o1=osc('sawtooth',36,chug),o2=osc('square',54,gain(.35,chug)),o3=osc('sawtooth',72.6,gain(.5,chug));
+const am=gain(.3,chug.gain),lfo=osc('square',12,am);
+const ex=gain(.15),exf=filt('lowpass',500,ex);noise(exf);
+const hy=gain(0),h1=osc('triangle',420,filt('bandpass',600,hy));
+snd={out,buf,eng,lp,o1,o2,o3,lfo,ex,exf,hy,h1,gain,filt}}
+function clank(v){const t=au.currentTime,g=snd.gain(v);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.18);
+const base=260+Math.random()*180;for(const r of [1,2.76,5.4]){const o=au.createOscillator();o.type='triangle';o.frequency.value=base*r;o.connect(g);o.start(t);o.stop(t+.2)}
+const n=au.createBufferSource();n.buffer=snd.buf;n.connect(snd.filt('bandpass',2500,g));n.start(t,Math.random()*.8,.05);n.onended=()=>setTimeout(()=>g.disconnect(),300)}
+function sound(dt){if(!au||!snd)return;rev+=(effort-rev)*Math.min(1,dt*3);const t=au.currentTime,set=(p,v)=>p.setTargetAtTime(v,t,.08),f=36+rev*30;
+set(snd.o1.frequency,f);set(snd.o2.frequency,f*1.5);set(snd.o3.frequency,f*2.02);set(snd.lfo.frequency,f/3);
+set(snd.lp.frequency,320+rev*900);set(snd.eng.gain,.2+rev*.3);set(snd.exf.frequency,500+rev*1500);set(snd.ex.gain,.12+rev*.25);
+set(snd.hy.gain,arm*.09);set(snd.h1.frequency,380+arm*260);
+const move=Math.max(Math.abs(st.v)/3,Math.abs(st.w)/.9);clk-=dt;
+if(clk<=0){if(move>.08){clank(.05+Math.random()*.07);clk=.09+.1*(1-Math.min(1,move))+Math.random()*.05}else if(arm>.3){clank(.03+Math.random()*.03);clk=.4+Math.random()*.7}else clk=.1}
+set(snd.out.threshold,-18)}
+const play=()=>{if(!mute)audioStart();else au=au&&(au.suspend(),au);ov.hidden=true;$('#hud').hidden=false;running=started=true};
 const menu=()=>show('Excavator Simulator 3D','<p>Mod bebas: bersihkan sungai dan keluarkan lumpur.</p>',[['Main',play],['Tetapan',()=>settings(menu)]]);
 const pause=()=>show('Dijeda','',[['Sambung',play],['Tetapan',()=>settings(pause)],['Menu utama',menu]]);
-const settings=back=>show('Tetapan','',[[`Bayang: ${sun.castShadow?'hidup':'mati'}`,()=>{sun.castShadow=!sun.castShadow;settings(back)}],['Reset tapak',()=>location.reload()],['Kembali',back]]);
+const settings=back=>show('Tetapan','',[[`Bayang: ${sun.castShadow?'hidup':'mati'}`,()=>{sun.castShadow=!sun.castShadow;settings(back)}],[`Bunyi: ${mute?'mati':'hidup'}`,()=>{mute=!mute;settings(back)}],['Reset tapak',()=>location.reload()],['Kembali',back]]);
 
 /* Input */
 function joystick(sel){const el=$(sel),knob=$(sel+' i');let id=null;const j={x:0,y:0,stop(){id=null;j.x=j.y=0;knob.style.transform=''}};
@@ -145,6 +170,7 @@ cv.onwheel=e=>cam.d=clamp(cam.d+e.deltaY*.01,6,35);
 const axis=(p,n)=>(held.has(p)?1:0)-(held.has(n)?1:0),v3=new T.Vector3(),CAP=2;
 function move(dt){const drive=axis('fw','bk'),turn=axis('tl','tr'),ctl=v=>clamp(Math.abs(v)<.12?0:v,-1,1),
 swing=ctl(axis('swL','swR')-JL.x),out=ctl(axis('stO','stI')-JL.y),lift=ctl(axis('bmU','bmD')+JR.y),open=ctl(axis('bkO','bkC')+JR.x);
+arm=Math.max(Math.abs(swing),Math.abs(out),Math.abs(lift),Math.abs(open));effort=Math.min(1,Math.max(arm,Math.abs(drive),Math.abs(turn)));
 levers[0].rotation.set(-swing*.45,0,-out*.45);levers[1].rotation.set(open*.45,0,lift*.45);
 const k=Math.min(1,dt*5);
 st.v+=(drive*3-st.v)*k;st.w+=(turn*.9-st.w)*k;st.h+=st.w*dt;
@@ -170,7 +196,7 @@ soil.visible=load>.02;soil.scale.set(.8+load*.2,.2+load*.3,1);
 }
 let last=0,tick=0;
 function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000||0);last=t;
-if(running){move(dt);work(dt);
+if(running){move(dt);work(dt);sound(dt);
 for(const c of clods){if(c.position.y<-10)continue;c.userData.v-=12*dt;c.position.y+=c.userData.v*dt;if(c.position.y<heightAt(c.position.x,c.position.z))c.position.y=-20}
 if((tick+=dt)>.25){tick=0;if(dirty){geo.computeVertexNormals();pos.needsUpdate=geo.attributes.color.needsUpdate=geo.attributes.normal.needsUpdate=true;dirty=false}
 riceUpdate();const p=clamp(1-mudVol()/MUD,0,1);$('#money').textContent=Math.round(p*100)+'%';$('#obj').textContent='Lumpur sungai dibersihkan';$('#prog').value=p;$('#load').textContent=`Bucket ${load.toFixed(1)} / ${CAP} m³`}
