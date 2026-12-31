@@ -81,8 +81,8 @@ for(const [d,m] of [[-.022,red],[.022,paint]])mesh(new T.SphereGeometry(.012,8,6
 const pedals=[-.8,-.6].map(z=>{const g=group(turret,1.05,.85,z);cyl(.014,.55,chrome,g,0,.27,0);box(.05,.09,.07,black,g,0,.57,0);box(.2,.03,.13,steel,g,-.05,.04,0);return g});
 box(.06,.22,.3,black,turret,1.15,1.45,-.3);box(.01,.17,.24,new T.MeshBasicMaterial({color:0x2a8fbf}),turret,1.115,1.45,-.3);
 function beam(p,len,h,w){const m=box(len,h,w,paint,p,len/2,0,0),[,e]=[0,len].map(x=>{const c=cyl(h*.55,w+.14,steel,p,x,0,0);c.rotation.x=Math.PI/2;return c});return L=>{m.scale.x=L/len;m.position.x=L/2;e.position.x=L}}
-const boom=group(turret,.8,.55,.4);const setBoom=beam(boom,4.2,.42,.38);
-const stick=group(boom,4.2,0,0);const setStick=beam(stick,3.2,.3,.3);
+const boom=group(turret,.8,.55,.4);const b0=group(boom),setBoom=beam(b0,4.2,.42,.38);
+const stick=group(boom,4.2,0,0);const s0=group(stick),setStick=beam(s0,3.2,.3,.3);
 const bucket=group(stick,3.2,0,0);
 function profile(pts,depth,z){const s=new T.Shape(pts.map(p=>new T.Vector2(...p)));mesh(new T.ExtrudeGeometry(s,{depth,bevelEnabled:false}),steel,bucket,0,0,z)}
 const out=[[0,0],[0,.55],[.4,.82],[1.2,.05]];
@@ -91,7 +91,23 @@ for(const z of [-.6,.55])profile(out,.05,z);
 for(let i=0;i<5;i++)box(.28,.07,.09,chrome,bucket,1.3,.03,-.44+i*.22);
 const soil=mesh(new T.SphereGeometry(.5,10,7),dirt,bucket,.55,.3,0);
 const rams=[[turret,[1.5,.3,.4],boom,[1.8,-.2,0]],[boom,[1.6,.45,0],stick,[-.05,.4,0]],[stick,[.6,.35,0],bucket,[.15,.45,0]]].map(([a,p,b,q])=>({a,p:new T.Vector3(...p),b,q:new T.Vector3(...q),o:cyl(.11,1,dark,scene),i:cyl(.06,1,chrome,scene)}));
-let long=true;function setArm(){const a=long?6.6:4.2,b=long?5:3.2;setBoom(a);setStick(b);stick.position.x=a;bucket.position.x=b}setArm();
+/* bentuk lengan panjang ikut gambar rujukan */
+const grey=std(0x3b3f43,.5,.5),redM=std(0xc8231c,.3,.5);
+const b1=group(boom),s1=group(stick),shell=group(turret);
+function plate(p,pts,w){return mesh(new T.ExtrudeGeometry(new T.Shape(pts.map(a=>new T.Vector2(...a))),{depth:w,bevelEnabled:true,bevelSize:.03,bevelThickness:.03,bevelSegments:1}),paint,p,0,0,-w/2)}
+plate(b1,[[-.25,-.25],[2.2,.55],[3.7,.9],[8,-.14],[8,.14],[4.1,1.55],[3,1.55],[2,1.2],[-.25,.3]],.34);
+plate(s1,[[-.6,.2],[0,-.32],[6.2,-.11],[6.2,.11],[.2,.34],[-.5,.5]],.26);
+for(const [p,x,y,w] of [[b1,0,0,.5],[b1,3.6,1.3,.5],[b1,8,0,.45],[s1,0,0,.45],[s1,6.2,0,.4]])cyl(.17,w,grey,p,x,y,0).rotation.x=Math.PI/2;
+for(const [p,x,y] of [[b1,5.2,1.35],[s1,1.3,.36]]){box(.18,.26,.42,redM,p,x,y,0)}
+box(1.16,.72,2.5,grey,shell,-1.75,.76,0);box(2.5,.3,2.46,grey,shell,-.1,.2,0);box(1.42,.45,.93,grey,shell,-.4,.8,.7);
+box(1.18,.1,2.52,paint,shell,-1.75,1.18,0);
+for(const z of [-1.22,1.22]){for(const x of [-2.2,-1.5,-.8])box(.04,.45,.04,grey,shell,x,1.7,z);box(1.44,.04,.04,grey,shell,-1.5,1.92,z)}
+let long=true;const ram2={a:turret,p:new T.Vector3(1.5,.3,.12),b:boom,q:new T.Vector3(2.7,.75,-.28),o:cyl(.11,1,dark,scene),i:cyl(.06,1,chrome,scene)};
+function setArm(){ram2.o.visible=ram2.i.visible=long;if(long&&!rams.includes(ram2))rams.push(ram2);if(!long&&rams.includes(ram2))rams.splice(rams.indexOf(ram2),1);const a=long?8:4.2,b=long?6.2:3.2;setBoom(a);setStick(b);stick.position.x=a;bucket.position.x=b;
+b0.visible=s0.visible=!long;b1.visible=s1.visible=shell.visible=long;bucket.scale.setScalar(long?.78:1);
+const at=(n,p,q)=>{rams[n].p.set(...p);rams[n].q.set(...q)};
+if(long){at(0,[1.5,.3,.68],[2.7,.75,.28]);at(1,[3.3,1.65,0],[-.5,.45,0]);at(2,[1,.42,0],[.15,.45,0])}
+else{at(0,[1.5,.3,.4],[1.8,-.2,0]);at(1,[1.6,.45,0],[-.05,.4,0]);at(2,[.6,.35,0],[.15,.45,0])}}setArm();
 const UP=new T.Vector3(0,1,0);
 function hydraulics(){for(const r of rams){const a=r.a.localToWorld(r.p.clone()),b=r.b.localToWorld(r.q.clone()),d=b.sub(a),L=d.length();d.normalize();
 for(const [m,f,l] of [[r.o,.3,.6],[r.i,.7,.6]]){m.position.copy(a).addScaledVector(d,L*f);m.scale.y=L*l;m.quaternion.setFromUnitVectors(UP,d)}}}
@@ -150,9 +166,12 @@ const n=au.createBufferSource();n.buffer=snd.buf;n.connect(snd.filt('bandpass',2
 function thud(v){const t=au.currentTime,g=snd.gain(v);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);
 const o=au.createOscillator();o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(42,t+.14);o.connect(g);o.start(t);o.stop(t+.17);
 const n=au.createBufferSource();n.buffer=snd.buf;n.connect(snd.filt('lowpass',380,g));n.start(t,Math.random()*.8,.08);n.onended=()=>setTimeout(()=>g.disconnect(),300)}
-function sound(dt){if(!au||!snd)return;rev+=(effort-rev)*Math.min(1,dt*3);const t=au.currentTime,set=(p,v)=>p.setTargetAtTime(v,t,.08),f=36+rev*30;
+let stepN=0;
+function step(){if(!au||!snd||mute)return;const t=au.currentTime,g=snd.gain(.18);g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+.09);
+const n=au.createBufferSource();n.buffer=snd.buf;n.connect(snd.filt('lowpass',900,g));n.start(t,Math.random()*.8,.09);n.onended=()=>g.disconnect()}
+function sound(dt){const far=foot?clamp(3/Math.hypot(person.position.x-st.x,person.position.z-st.z),.08,.5):1;if(!au||!snd)return;rev+=(effort-rev)*Math.min(1,dt*3);const t=au.currentTime,set=(p,v)=>p.setTargetAtTime(v,t,.08),f=36+rev*30;
 set(snd.o1.frequency,f);set(snd.o2.frequency,f*1.5);set(snd.o3.frequency,f*2.02);set(snd.lfo.frequency,f/3);
-set(snd.lp.frequency,320+rev*900);set(snd.eng.gain,.16+rev*.45);set(snd.exf.frequency,500+rev*1500);set(snd.ex.gain,.12+rev*.25);
+set(snd.lp.frequency,320+rev*900);set(snd.eng.gain,(.16+rev*.45)*far);set(snd.exf.frequency,500+rev*1500);set(snd.ex.gain,(.12+rev*.25)*far);
 set(snd.hy.gain,arm*.09);set(snd.h1.frequency,380+arm*260);
 const move=Math.max(veh?Math.abs(veh.v)/4:0,Math.abs(st.v)/3,Math.abs(st.w)/.9);clk-=dt;
 if(clk<=0){if(move>.08){thud(.5+Math.random()*.25);if(Math.random()<.25)clank(.03);clk=.3-.1*Math.min(1,move)}else if(arm>.3){clank(.03+Math.random()*.03);clk=.4+Math.random()*.7}else clk=.1}
@@ -170,7 +189,7 @@ const JL=joystick('#joyL'),JR=joystick('#joyR');
 const held=new Set(),keys={KeyW:'fw',KeyS:'bk',KeyA:'tl',KeyD:'tr',KeyQ:'swL',KeyE:'swR',KeyR:'bmU',KeyF:'bmD',KeyT:'stO',KeyG:'stI',KeyZ:'bkC',KeyX:'bkO',KeyB:'brk',Space:'act'};
 function clearInput(){held.clear();for(const j of [JL,JR])j.stop();steer=0;$('#wheel').style.transform='';document.querySelectorAll('.on').forEach(b=>b.classList.remove('on'))}
 let foot=false;const cam={look:0,yaw:.6,pitch:.42,d:14,mode:0};
-const camSet=m=>{cam.mode=m%(foot?3:4);cam.look=0;glass.visible=cam.mode!=3;man.visible=!foot&&!veh&&cam.mode!=3;camera.fov=cam.mode==3?75:55;camera.updateProjectionMatrix();[cam.yaw,cam.pitch,cam.d]=[[.6,.42,14],[1.57,.2,13],[0,1.1,18],[0,0,14]][cam.mode]};
+const camSet=m=>{cam.mode=m%(foot?3:4);cam.look=0;glass.visible=cam.mode!=3;man.visible=!foot&&!veh&&cam.mode!=3;camera.fov=cam.mode==3?75:55;camera.updateProjectionMatrix();[cam.yaw,cam.pitch,cam.d]=[[.6,.36,18],[1.57,.2,13],[0,1.1,18],[0,0,14]][cam.mode]};
 const UI={mode:()=>{clearInput();steerMode=!steerMode;hud()},gear:()=>{gear=-gear;hud()},cockpit:()=>{if(foot)return;if(cam.mode!=3)camSet(3);else if(!cam.look)cam.look=Math.PI/2;else if(cam.look>0)cam.look=-Math.PI/2;else camSet(0)},
 exit:()=>{const p=person.position;if(foot&&Math.hypot(p.x-st.x,p.z-st.z)>4){const b=$('[data-ui=exit]');b.textContent='Dekati dulu';setTimeout(()=>b.textContent=foot?'Naik':'Keluar',1200);return}
 foot=!foot;if(foot){p.x=st.x-Math.sin(st.h)*2.6;p.z=st.z-Math.cos(st.h)*2.6}camSet(0);if(foot)cam.d=8;person.visible=foot;$('[data-ui=exit]').textContent=foot?'Naik':'Keluar'},arm:()=>{long=!long;setArm()},pause,cam:()=>camSet(cam.mode+1),reset:()=>camSet(0)};
@@ -195,9 +214,10 @@ function move(dt){let drive=axis('fw','bk'),turn=axis('tl','tr'),ctl=v=>clamp(Ma
 swing=ctl(axis('swL','swR')-JL.x),out=ctl(axis('stO','stI')-JL.y),lift=ctl(axis('bmU','bmD')+JR.y),open=ctl(axis('bkO','bkC')+JR.x);
 arm=Math.max(Math.abs(swing),Math.abs(out),Math.abs(lift),Math.abs(open));effort=Math.min(1,Math.max(arm,Math.abs(drive),Math.abs(turn)));
 if(foot){const f=clamp(drive-JL.y,-1,1),r=clamp(JL.x-turn,-1,1),a=st.h+cam.yaw,dx=(Math.cos(a)*f+Math.sin(a)*r)*2.6*dt,dz=(-Math.sin(a)*f+Math.cos(a)*r)*2.6*dt,p=person.position,x=p.x+dx,z=p.z+dz;
-if(free(x,z)&&!bump(p.x,p.z,x,z,.35)){p.x=x;p.z=z}const m=Math.abs(f)+Math.abs(r)>.1;if(m){person.rotation.y=Math.atan2(-dz,dx);walk+=dt*9}
+if(free(x,z)&&!bump(p.x,p.z,x,z,.35)){p.x=x;p.z=z}const m=Math.abs(f)+Math.abs(r)>.1;if(m){person.rotation.y=Math.atan2(-dz,dx);walk+=dt*9;const n=Math.floor(walk/Math.PI);if(n!==stepN){stepN=n;step()}}
 p.y=heightAt(p.x,p.z);limbs.forEach((l,i)=>l.rotation.z=m?Math.sin(walk)*(i==1||i==2?-.6:.6):0);drive=turn=swing=out=lift=open=0}
 if(veh)drive=turn=swing=out=lift=open=0;
+if(foot||veh)arm=0;if(foot)effort=0;
 pedals.forEach((g,i)=>g.rotation.z=-clamp(drive+(i?-turn:turn),-1,1)*.35);
 levers[0].rotation.set(-swing*.45,0,-out*.45);levers[1].rotation.set(open*.45,0,lift*.45);
 const k=Math.min(1,dt*5);
@@ -308,12 +328,12 @@ const at=f=>[o.x+c*f,o.z-s*f];let info=o.type;
 if(act){effort=1;
 if(o.type=='Jentolak'){let vol=0;const [a,b]=at(2.3);each(a,b,1.5,n=>{const h=pos.getY(n),d=Math.min(Math.max(0,h),dt*2);if(d){setH(n,h-d);vol+=d}});if(vol){const l=[];each(...at(4.4),1,n=>l.push(n));for(const n of l)setH(n,pos.getY(n)+vol/l.length)}}
 if(o.type=='Pengiling')each(...at(1.3),1.3,n=>{const h=pos.getY(n);if(Math.abs(h)<.6)setH(n,h*(1-Math.min(1,dt*4)))});
-if(o.type=='Backhoe'){each(...at(-4),.8,n=>setH(n,Math.max(-1.5,pos.getY(n)-dt)))}
+if(o.type=='Backhoe'){each(...at(-4.5),.8,n=>setH(n,Math.max(-1.5,pos.getY(n)-dt)))}
 tiles.forEach((t,i)=>{const [a,b]=at(o.type=='Mesin tar'?-1.8:o.type=='Pengiling'?1.3:0);if(Math.hypot(t.x-a,t.z-b)>1.7)return;
 if(o.type=='Kikis tar'&&t.s!=1){tile(i,1);helper.load=Math.min(1,helper.load+.006)}
 if(o.type=='Mesin tar'&&t.s==1&&o.tar>0){tile(i,2);o.tar=Math.max(0,o.tar-.008)}
 if(o.type=='Pengiling'&&t.s==2)tile(i,3)})}
-if(o.part)o.part.rotation.z+=((act?(o.type=='Lori'?.8:.7):0)-o.part.rotation.z)*Math.min(1,dt*2);
+if(o.part)o.part.rotation.z+=((act?(o.type=='Lori'?.8:1):0)-o.part.rotation.z)*Math.min(1,dt*2);
 if(Math.hypot(o.x-45,o.z-42)<9&&(o.type=='Mesin tar'||o.type=='Lori')){o.tar=1;info+=' · tar diisi'}
 if(o.type=='Mesin tar')info+=` · tar ${Math.round(o.tar*100)}%`;
 if(o.type=='Lori'){haul(o,act,dt);if(act)o.tar=Math.max(0,o.tar-dt*.3);info+=` · tanah ${o.soil.toFixed(1)}/10 m³`}
@@ -335,6 +355,38 @@ for(const v of [...fleet,helper]){const [a,y]=v.eye=EYE[v.type],g=v.g,lori=v.typ
 for(const z of [-.65,.65]){box(.08,.18,.25,lamp,g,f,lori?1.4:y-.55,z);box(.08,1.2,.08,blk,g,a-.62,y-.1,z*1.2);box(.08,1.2,.08,blk,g,a+.62,y-.1,z*1.2);box(.06,.3,.18,blk,g,a+.7,y,z*1.6)}
 cyl(.09,1.1,blk,g,lori?1:a-.9,y,.75);cyl(.1,.14,beacon,g,a,y+.85,0);
 box(.2,.25,1.5,blk,g,a+.75,y-.75,0);v.steer=group(g,a+.55,y-.5,0);mesh(new T.TorusGeometry(.26,.035,8,20),blk,v.steer).rotation.y=Math.PI/2;box(.04,.04,.5,blk,v.steer,0,0,0)}
+/* backhoe ikut gambar rujukan, 1 unit = 1 m */
+{const v=fleet[4],g=v.g,yel=std(0xf0b000,.35,.45),steerW=v.steer;g.clear();
+const B=(w,h,d,x,y,z,m=yel,p=g)=>box(w,h,d,m,p,x,y,z);
+const shape=(p,pts,w,z=0,m=yel)=>mesh(new T.ExtrudeGeometry(new T.Shape(pts.map(a=>new T.Vector2(...a))),{depth:w,bevelEnabled:false}),m,p,0,0,z-w/2);
+const rod=(p,a,b,z,r,m=chrome)=>{const dx=b[0]-a[0],dy=b[1]-a[1],o=cyl(r,Math.hypot(dx,dy),m,p,(a[0]+b[0])/2,(a[1]+b[1])/2,z);o.rotation.z=Math.atan2(-dx,dy)};
+for(const [x,r,w] of [[-1.1,.78,.46],[1.15,.52,.34]])for(const s of [-1,1]){const q=group(g,x,r,s*.95);
+cyl(r-.05,w,blk,q,0,0,0).rotation.x=Math.PI/2;cyl(r*.55,w+.04,yel,q,0,0,0).rotation.x=Math.PI/2;cyl(r*.16,w+.12,dark,q,0,0,0).rotation.x=Math.PI/2;
+for(let i=0;i<16;i++){const a=i*Math.PI/8;B(.11,.09,w,Math.cos(a)*(r-.05),Math.sin(a)*(r-.05),0,blk,q).rotation.z=a+Math.PI/2}}
+B(3.7,.4,1.1,-.15,.82,0,dark);B(.8,.45,1.4,-.1,.78,0,blk);
+shape(g,[[.35,1],[1.95,1],[1.9,1.55],[.35,1.8]],1);for(let i=0;i<5;i++)B(.03,.05,.7,1.94,1.12+i*.08,0,blk);
+for(const s of [-1,1]){shape(g,[[-1.95,1.35],[-1.75,1.68],[-.55,1.68],[-.35,1.2],[-.5,1.15],[-.72,1.5],[-1.5,1.5]],.5,s*.95);
+for(const x of [-1.3,.3])B(.09,1.5,.09,x,2.15,s*.7,blk);B(1.55,1.35,.02,-.5,2.15,s*.71,glass)}
+for(const x of [-1.31,.31])B(.02,1.35,1.36,x,2.15,0,glass);
+B(1.75,.12,1.6,-.5,2.93,0,blk);B(1.6,.08,1.45,-.5,3.02,0);B(1.6,.3,1.4,-.5,1.3,0,dark);B(.45,.55,.5,-.75,1.7,0,blk);
+cyl(.07,1.3,blk,g,.5,2.35,.55);cyl(.09,.12,beacon,g,-.5,3.12,0);
+for(const s of [-1,1]){for(const z of [s*.5]){B(.06,.14,.2,.34,2.95,z,lamp);B(.06,.12,.18,1.96,1.4,z,lamp)}
+/* lengan loader depan */
+shape(g,[[.05,1.75],[.35,1.95],[1.7,1.55],[3,.7],[2.85,.45],[1.6,1.28],[.3,1.55]],.14,s*.68);
+rod(g,[.7,1.05],[1.7,1.4],s*.68,.06);
+/* kaki penstabil */
+shape(g,[[-2.05,1],[-1.8,1],[-1.85,.12],[-2.05,.12]],.2,s*1.2);B(.3,.3,.75,-1.95,.95,s*.8);B(.55,.09,.42,-1.97,.05,s*1.2)}
+shape(g,[[2.9,1],[3.25,.95],[3.95,.08],[3,.08],[2.8,.45]],2.3,0,blk);
+B(.3,1.1,1.5,-1.95,1.05,0,dark);B(.3,.9,.35,-2.15,1.15,0);
+/* lengan korek belakang */
+const p=v.part=group(g,-2.2,1.35,0);
+shape(p,[[.15,-.1],[-.55,1.1],[-.75,1.95],[-1.15,2.25],[-1.05,1.8],[-.85,1],[-.25,-.15]],.3);
+shape(p,[[-.9,2.3],[-1.1,2],[-2.45,1.62],[-2.5,1.82],[-1.15,2.42]],.22);
+for(const [x,y] of [[0,0],[-1.05,2.15],[-2.45,1.72]])cyl(.11,.4,dark,p,x,y,0).rotation.x=Math.PI/2;
+rod(p,[-.05,.35],[-.7,1.7],.22,.055);rod(p,[-.75,2.25],[-1.7,2.15],0,.055);rod(p,[-1.5,2.1],[-2.35,1.95],.15,.045);
+shape(p,[[-2.3,1.85],[-2.75,1.85],[-3.05,1.45],[-2.9,.95],[-2.3,1.2]],.75,0,blk);
+for(let i=0;i<4;i++)B(.07,.22,.09,-2.92,.9,-.27+i*.18,chrome,p);
+g.add(steerW);steerW.position.set(.12,1.95,0)}
 for(const s of solid.slice(0,12)){const g=group(scene,s.x,0,s.z);
 for(const x of [-1.5,1.5]){box(1,.8,.08,glass,g,x,2.3,-2.04);box(1.15,.1,.14,wood,g,x,1.85,-2.06)}
 for(let k=0;k<4;k++)box(1.2,.25,.35,wood,g,0,.12+k*.25,-3.2+k*.35);
