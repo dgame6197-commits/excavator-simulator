@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Excavator Simulator 3D – Crawler Edition</title>
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <div id="hud" hidden>
  <div id="top"><b id="money"></b><div><span id="obj"></span><progress id="prog" max="1" value="0"></progress><small id="load"></small></div>
  <button data-ui="pause">Jeda</button></div>
- <div id="cam"><button data-ui="arm">Lengan</button><button data-ui="exit">Keluar</button><button data-ui="mode" hidden>Stereng</button><button data-ui="cockpit">Kokpit</button><button data-ui="cam">Kamera</button><button data-ui="reset">Reset</button></div>
+ <div id="cam"><button data-ui="eng" hidden>Hidupkan enjin</button><button data-ui="exit">Keluar</button><button data-ui="mode" hidden>Stereng</button><button data-ui="cockpit">Kokpit</button><button data-ui="cam">Kamera</button><button data-ui="reset">Reset</button></div>
  <div id="joyL" class="joy"><i></i><span>↕ Stick · ↔ Kabin</span></div>
  <div id="joyR" class="joy"><i></i><span>↕ Boom · ↔ Bucket</span></div>
  <button id="act" data-a="act" hidden></button>
@@ -21,6 +21,6 @@
 <div id="screen"><div id="panel">Memuatkan…</div></div>
 <script>onerror=(m,f,l)=>{document.getElementById('panel').textContent='Ralat: '+m+' (baris '+l+')'}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="document.getElementById('panel').textContent='Three.js gagal dimuat turun. Semak internet.'"></script>
-<script src="script.js?v=12"></script>
+<script src="script.js?v=13"></script>
 </body>
 </html>
