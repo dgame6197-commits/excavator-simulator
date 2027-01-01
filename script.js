@@ -236,7 +236,7 @@ turret.rotation.y=st.sw;boom.rotation.z=st.b;stick.rotation.z=st.s;bucket.rotati
 function spray(p){const c=clods[ci++%24];c.position.set(p.x+Math.random()*.6-.3,p.y,p.z+Math.random()*.6-.3);c.userData.v=0}
 function work(dt){const angle=st.b+st.s+st.k,pouring=Math.cos(angle)>.35;
 if(!pouring){let budget=Math.min(CAP-load,5*dt);
-for(const [x,y] of [[1.35,0],[.85,.45],[.4,.8]])for(const z of [-.4,0,.4]){if(budget<=1e-5)break;bucket.localToWorld(v3.set(x,y,z));
+for(const [x,y] of [[1.35,0],[.85,.45],[.4,.8]])for(const z of [-.55,0,.55]){if(budget<=1e-5)break;bucket.localToWorld(v3.set(x,y,z));
 if(v3.y<heightAt(v3.x,v3.z)-.02){each(v3.x,v3.z,.9,n=>{const h=pos.getY(n),drop=Math.min(h-Math.max(v3.y,DEEP),budget/(CELL*CELL),dt*4);
 if(drop>0){wet[n]=0;if(river(pos.getX(n))){muddy=true;drip=6}setH(n,h-drop);budget-=drop*CELL*CELL;load+=drop*CELL*CELL}});if(Math.random()<.15)spray(v3)}}}
 else if(load>0){const q=Math.min(load,1.4*dt);load-=q;bucket.localToWorld(v3.set(.7,.2,0));spray(v3);
@@ -434,6 +434,15 @@ lastB.copy(bp);for(const r of rings){r.a=Math.max(0,r.a-dt*.8);r.m.material.opac
 if(!foot&&on&&held.has('act')&&bp.y-heightAt(bp.x,bp.z)<1.5){const l=[];let sum=0;each(bp.x,bp.z,2,n=>{l.push(n);sum+=pos.getY(n)});for(const n of l)setH(n,pos.getY(n)+(sum/l.length-pos.getY(n))*Math.min(1,dt*3))}
 for(const a of ayam){if((a.t-=dt)<0){a.t=rnd(1,4);a.h=rnd(0,6)}if(a.t>.8){const p=a.g.position;p.x=clamp(p.x+Math.cos(a.h)*dt*.6,-50,3);p.z=clamp(p.z-Math.sin(a.h)*dt*.6,63.5,69);a.g.rotation.y=a.h}}
 if(au&&Math.random()<dt*.35){const t=au.currentTime,g=snd.gain(.04),o=au.createOscillator();g.gain.setValueAtTime(.04,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.frequency.setValueAtTime(rnd(2200,3200),t);o.frequency.exponentialRampToValueAtTime(rnd(3400,4600),t+.15);o.connect(g);o.start(t);o.stop(t+.2)}}
+/* bucket penapis ikut gambar rujukan */
+{for(const o of [...bucket.children])if(o!==soil)bucket.remove(o);
+const gm=std(0x80868d,.7,.45),pl=(pts,w,z)=>mesh(new T.ExtrudeGeometry(new T.Shape(pts.map(a=>new T.Vector2(...a))),{depth:w,bevelEnabled:false}),gm,bucket,0,0,z-w/2);
+for(const s of [-1,1]){pl([[0,0],[0,.55],[.4,.82],[1.2,.05]],.07,s*.7);pl([[.02,0],[.06,.52],[.26,.52],[.3,0]],.08,s*.17)}
+for(let i=0;i<9;i++)pl([[0,.25],[0,.55],[.4,.82],[.92,.34],[.86,.29],[.4,.72],[.09,.5],[.09,.25]],.045,-.58+i*.145);
+pl([[0,0],[0,.3],[.09,.3],[.09,0]],1.4,0);pl([[.86,.38],[1.22,.05],[1.18,-.01],[.82,.31]],1.4,0);
+for(const [x,y] of [[.2,.72],[.62,.62]])box(.07,.07,1.4,gm,bucket,x,y,0);
+for(const y of [.02,.45])cyl(.08,.5,dark,bucket,.15,y,0).rotation.x=Math.PI/2;
+for(let i=0;i<6;i++){const z=-.6+i*.24;box(.16,.1,.13,gm,bucket,1.22,.03,z);mesh(new T.ConeGeometry(.065,.3,4),chrome,bucket,1.43,.02,z).rotation.z=-Math.PI/2}}
 st.x=0;st.z=0;st.h=0;move(1);person.position.set(-4,0,5);cam.yaw=.5;label();
 move(1);work(0);menu();requestAnimationFrame(loop);
 })();
