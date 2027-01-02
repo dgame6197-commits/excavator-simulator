@@ -32,7 +32,7 @@ const pos=geo.attributes.position,col=new Float32Array(pos.count*3);geo.setAttri
 const river=x=>x>8&&x<22,paddy=(x,z)=>x>-27&&x<-9&&Math.abs(z)<24,clean=(x,z)=>x>8.5&&x<21.5&&Math.abs(z)<10;
 const wet=new Uint8Array(pos.count);let muddy=false,drip=0;
 function paintV(i){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
-const c=wet[i]?[.17,.12,.07]:river(x)?(y>BED+.1?[.24,.19,.11]:[.72,.62,.42]):paddy(x,z)&&y<0?[.33,.27,.14]:[.52,.38,.2];
+const c=wet[i]?[.17,.12,.07]:river(x)?(y>BED+.1?[.27,.14,.08]:[.72,.62,.42]):paddy(x,z)&&y<0?[.33,.27,.14]:Math.sin(x*.7+Math.sin(z*.5)*2)*Math.sin(z*.6)>.4&&y>-.05&&y<.08?[.3,.46,.13]:[.6,.3,.17];
 const k=y<0?Math.max(.65,1+y*.1):1+Math.min(y,2)*.1;col.set([c[0]*k,c[1]*k,c[2]*k],i*3)}
 for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);let h=0;
 if(river(x))h=-1.3+.3*Math.sin(x*1.7)*Math.sin(z*.9)-(Math.sin(x*.9)*Math.sin(z*.45)>.55?.8:0);
@@ -114,7 +114,7 @@ for(const [m,f,l] of [[r.o,.3,.6],[r.i,.7,.6]]){m.position.copy(a).addScaledVect
 
 /* Persekitaran */
 const water=(x,y,w,d,c,o)=>{const m=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshStandardMaterial({color:c,transparent:true,opacity:o,roughness:.15,metalness:.3,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(x,y,0);scene.add(m)};
-water(15,-.45,14,120,0x6f7a55,.68);scene.children[scene.children.length-1].position.z=30;water(-18,-.08,18,48,0x8fb8a8,.35);
+water(15,-.45,14,120,0x2a2014,.82);scene.children[scene.children.length-1].position.z=30;water(-18,-.08,18,48,0x8fb8a8,.35);
 const dummy=new T.Object3D();
 function many(g,m,list){const im=new T.InstancedMesh(g,m,list.length);list.forEach(([x,y,z,k=1],i)=>{dummy.position.set(x,y,z);dummy.scale.setScalar(k);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix)});im.frustumCulled=false;scene.add(im);return im}
 const trees=[...Array(36)].map((_,i)=>[i%2?25+i%3*2:-6+i%5*2.5,0,i%2?-27+i*1.5:(i%4<2?-27:27)]);
@@ -249,7 +249,7 @@ if(running){move(dt);work(dt);world(dt);kg(dt);sound(dt);
 if(load<.02)muddy=false;else if(muddy&&(drip-=dt)>0){const d=drops[di++%40];bucket.localToWorld(d.position.set(.2+Math.random(),.25,Math.random()-.5));d.userData.v=0}
 for(const c of [...clods,...drops]){if(c.position.y<-10)continue;c.userData.v-=12*dt;c.position.y+=c.userData.v*dt;if(c.position.y<heightAt(c.position.x,c.position.z))c.position.y=-20}
 if((tick+=dt)>.25){tick=0;if(dirty){geo.computeVertexNormals();pos.needsUpdate=geo.attributes.color.needsUpdate=geo.attributes.normal.needsUpdate=true;dirty=false}
-riceUpdate();fixMarks();const p=clamp(1-mudVol()/MUD,0,1);$('#money').textContent=Math.round(p*100)+'%';if(!veh)$('#obj').textContent=`Lumpur sungai · sampah diangkat ${got}/60`;$('#prog').value=p;$('#load').textContent=`Bucket ${load.toFixed(1)} / ${CAP} m³`}
+riceUpdate();fixMarks();scrubFix();const p=clamp(1-mudVol()/MUD,0,1);$('#money').textContent=Math.round(p*100)+'%';if(!veh)$('#obj').textContent=`Lumpur sungai · sampah diangkat ${got}/60`;$('#prog').value=p;$('#load').textContent=`Bucket ${load.toFixed(1)} / ${CAP} m³`}
 if(dirty){pos.needsUpdate=geo.attributes.color.needsUpdate=true}}
 const c=foot?person.position:veh?veh.g.position:ex.position;
 if(cam.mode==3){const o=veh?veh.g:turret,[a,y]=veh?veh.eye:[.15,2.08],z=veh?0:-.7,p=(veh?.2:.38)+cam.pitch,w=cam.yaw+cam.look;o.updateMatrixWorld(true);o.localToWorld(camera.position.set(a,y,z));
@@ -257,7 +257,7 @@ camera.lookAt(o.localToWorld(v3.set(a+Math.cos(w)*Math.cos(p)*5,y-Math.sin(p)*5,
 else{const yaw=(veh?veh.h:st.h)+cam.yaw,r=Math.cos(cam.pitch)*cam.d;camera.position.set(c.x-Math.cos(yaw)*r,c.y+1.5+Math.sin(cam.pitch)*cam.d,c.z+Math.sin(yaw)*r);camera.lookAt(c.x,c.y+1.5,c.z)}
 sun.position.set(c.x+15,25,c.z+10);sun.target.position.copy(c);R.render(scene,camera)}
 /* === DUNIA LUAS === */
-let on=false,veh=null,steerMode=false,gear=1,steer=0;
+let scrubFix=()=>{},on=false,veh=null,steerMode=false,gear=1,steer=0;
 function dm(){return !foot&&((veh&&veh.type=='Lori')||steerMode)}
 function pilot(d,t,v){d=held.has('brk')?0:clamp(d+(held.has('gas')?gear:0),-1,1);return[d,clamp(t-steer,-1,1)*clamp(v/1.5,-1,1)]}
 function hud(){const d=dm(),show=(q,on)=>$(q).hidden=!on;for(const q of ['#wheel','#gas','#brk','#gear'])show(q,d);for(const q of ['#joyL','#joyR','#drive'])show(q,!d);
@@ -443,6 +443,27 @@ pl([[0,0],[0,.3],[.09,.3],[.09,0]],1.4,0);pl([[.86,.38],[1.22,.05],[1.18,-.01],[
 for(const [x,y] of [[.2,.72],[.62,.62]])box(.07,.07,1.4,gm,bucket,x,y,0);
 for(const y of [.02,.45])cyl(.08,.5,dark,bucket,.15,y,0).rotation.x=Math.PI/2;
 for(let i=0;i<6;i++){const z=-.6+i*.24;box(.16,.1,.13,gm,bucket,1.22,.03,z);mesh(new T.ConeGeometry(.065,.3,4),chrome,bucket,1.43,.02,z).rotation.z=-Math.PI/2}}
+/* rupa ikut gambar: ladang sawit, tanah merah, cat lusuh, besi karat */
+{const cv=(s,fn,rep=1)=>{const c=document.createElement('canvas');c.width=c.height=s;fn(c.getContext('2d'));const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rep,rep);return t};
+const blot=(g,n,col,r,w=256)=>{g.fillStyle=col;for(let i=0;i<n;i++){g.beginPath();g.arc(rnd(0,w),rnd(0,w),rnd(.5,r),0,7);g.fill()}};
+ground.material.map=ground.material.bumpMap=cv(256,g=>{g.fillStyle='#d8d2cc';g.fillRect(0,0,256,256);blot(g,2500,'rgba(0,0,0,.22)',2.5);blot(g,900,'rgba(255,255,255,.35)',2);
+for(let i=0;i<160;i++){g.strokeStyle=i%2?'rgba(70,40,20,.7)':'rgba(240,205,150,.7)';g.lineWidth=rnd(.6,2);const x=rnd(0,256),y=rnd(0,256);g.beginPath();g.moveTo(x,y);g.lineTo(x+rnd(-14,14),y+rnd(-14,14));g.stroke()}},14);
+ground.material.bumpScale=.14;ground.material.needsUpdate=true;
+paint.map=cv(256,g=>{g.fillStyle='#22b5a8';g.fillRect(0,0,256,256);blot(g,40,'rgba(120,70,30,.35)',7);blot(g,500,'rgba(0,0,0,.12)',2);blot(g,250,'rgba(255,255,255,.15)',2)});paint.color.setHex(0xffffff);paint.needsUpdate=true;
+const karat=std(0xffffff,.6,.75,cv(128,g=>{g.fillStyle='#6a4630';g.fillRect(0,0,128,128);blot(g,300,'rgba(150,85,40,.6)',5,128);blot(g,300,'rgba(30,20,15,.5)',3,128);blot(g,80,'rgba(170,165,155,.4)',2,128)}));
+for(const {l} of links)l.material=karat;bucket.traverse(o=>{if(o.isMesh&&o!==soil&&o.material!==chrome)o.material=karat});
+/* pelepah sawit */
+const daun=cv(256,g=>{g.strokeStyle='#5d7a25';g.lineWidth=7;g.beginPath();g.moveTo(0,128);g.lineTo(250,128);g.stroke();g.lineWidth=5;for(let x=8;x<245;x+=8)for(const s of [-1,1]){g.strokeStyle=x%16?'#3f7a24':'#5c9433';g.beginPath();g.moveTo(x,128);g.lineTo(x+34,128+s*(118-x*.3));g.stroke()}});
+const fg=new T.PlaneGeometry(4.5,1.8,8,1);fg.translate(2.25,0,0);fg.rotateX(-Math.PI/2);const fp=fg.attributes.position;for(let i=0;i<fp.count;i++){const x=fp.getX(i);fp.setY(i,x*.75-x*x*.2)}fg.computeVertexNormals();
+const sawit=[];for(let z=-24;z<=88;z+=7)if(z<50||z>66){sawit.push([rnd(25,27),z],[rnd(32,36),z+3])}for(let z=-24;z<=24;z+=8)sawit.push([-30,z]);
+const inst=(geo,m,n)=>{const im=new T.InstancedMesh(geo,m,n);im.frustumCulled=false;scene.add(im);return im};
+const batang=inst(new T.CylinderGeometry(.28,.45,3.6,9),std(0x6b5a3a,0,1,karat.map),sawit.length),fr=inst(fg,new T.MeshStandardMaterial({map:daun,alphaTest:.4,side:T.DoubleSide,roughness:.9}),sawit.length*14);
+const set=(im,i,x,y,z,ry=0,rz=0,k=1)=>{dummy.position.set(x,y,z);dummy.rotation.set(0,ry,rz);dummy.scale.setScalar(k);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix)};
+sawit.forEach(([x,z],i)=>{set(batang,i,x,1.8,z);for(let k=0;k<14;k++)set(fr,i*14+k,x,3.6+(k%3)*.25,z,k*2.4,(k%3-1)*.35,rnd(.8,1.15))});
+/* rumput dan ranting di tebing */
+const tebing=n=>[...Array(n)].map((_,i)=>({x:i%3==0?rnd(22.2,24.5):rnd(3,7.8),z:rnd(-22,50),r:rnd(0,6),k:rnd(.6,1.4)}));
+const R1=tebing(350),T1=tebing(220),rum=inst(new T.ConeGeometry(.1,.45,4),std(0x6fa62e,0,1),350),rant=inst(new T.BoxGeometry(.7,.05,.06),std(0x7a4a28,0,1),220);
+scrubFix=()=>{for(const [im,L,h] of [[rum,R1,.18],[rant,T1,.04]]){L.forEach((p,i)=>{const y=heightAt(p.x,p.z);set(im,i,p.x,y+h,p.z,p.r,0,y>-.15&&y<.2?p.k:0)});im.instanceMatrix.needsUpdate=true}dummy.rotation.set(0,0,0)};scrubFix()}
 st.x=0;st.z=0;st.h=0;move(1);person.position.set(-4,0,5);cam.yaw=.5;label();
 move(1);work(0);menu();requestAnimationFrame(loop);
 })();
