@@ -32,7 +32,7 @@ const pos=geo.attributes.position,col=new Float32Array(pos.count*3);geo.setAttri
 const river=x=>x>8&&x<22,paddy=(x,z)=>x>-27&&x<-9&&Math.abs(z)<24,clean=(x,z)=>x>8.5&&x<21.5&&Math.abs(z)<10;
 const wet=new Uint8Array(pos.count);let muddy=false,drip=0;
 function paintV(i){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
-const c=wet[i]?[.17,.12,.07]:river(x)?(y>BED+.1?[.27,.14,.08]:[.72,.62,.42]):paddy(x,z)&&Math.abs(y)>.12?(y<0?[.75,.47,.16]:[.85,.58,.24]):Math.sin(x*.7+Math.sin(z*.5)*2)*Math.sin(z*.6)>.4&&y>-.05&&y<.08?[.3,.46,.13]:[.6,.3,.17];
+const c=wet[i]?[.17,.12,.07]:river(x)?(y>BED+.1?[.27,.14,.08]:[.72,.62,.42]):paddy(x,z)&&y<0?[.33,.27,.14]:Math.sin(x*.7+Math.sin(z*.5)*2)*Math.sin(z*.6)>.4&&y>-.05&&y<.08?[.3,.46,.13]:[.6,.3,.17];
 const k=y<0?Math.max(.65,1+y*.1):1+Math.min(y,2)*.1;col.set([c[0]*k,c[1]*k,c[2]*k],i*3)}
 for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);let h=0;
 if(river(x))h=-1.3+.3*Math.sin(x*1.7)*Math.sin(z*.9)-(Math.sin(x*.9)*Math.sin(z*.45)>.55?.8:0);
@@ -210,6 +210,7 @@ cv.onwheel=e=>cam.d=clamp(cam.d+e.deltaY*.01,6,35);
 
 /* Kemas kini */
 const axis=(p,n)=>(held.has(p)?1:0)-(held.has(n)?1:0),v3=new T.Vector3(),CAP=3;
+function touch(){return[[1.35,0],[.4,.8],[0,.3]].some(([x,y])=>{bucket.localToWorld(v3.set(x,y,0));return v3.y<heightAt(v3.x,v3.z)+.15})}
 function move(dt){const tL=axis('lf','lb'),tR=axis('rf','rb');let drive=clamp(axis('fw','bk')+(tL+tR)/2,-1,1),turn=clamp(axis('tl','tr')+(tR-tL)/2,-1,1),ctl=v=>clamp(Math.abs(v)<.12?0:v,-1,1),
 swing=ctl(axis('swL','swR')-JL.x),out=ctl(axis('stO','stI')-JL.y),lift=ctl(axis('bmU','bmD')+JR.y),open=ctl(axis('bkO','bkC')+JR.x);
 arm=Math.max(Math.abs(swing),Math.abs(out),Math.abs(lift),Math.abs(open));effort=Math.min(1,Math.max(arm,Math.abs(drive),Math.abs(turn)));
@@ -219,6 +220,7 @@ p.y=heightAt(p.x,p.z);limbs.forEach((l,i)=>l.rotation.z=m?Math.sin(walk)*(i==1||
 if(veh)drive=turn=swing=out=lift=open=0;
 if(foot||veh)arm=0;if(foot)effort=0;
 if(!on){drive=turn=swing=out=lift=open=0;arm=effort=0}
+sweep=Math.abs(swing)>.2;if(on&&!foot){if(lift<-.2&&Math.abs(out)<.15&&Math.abs(open)<.15&&!held.has('act')&&(jack>0||touch()))jack=Math.min(1,jack+dt*.7);else if(lift>.1||Math.abs(out)>.15)jack=Math.max(0,jack-dt*1.2)}
 pedals.forEach((g,i)=>g.rotation.z=-clamp(drive+(i?-turn:turn),-1,1)*.35);
 levers[0].rotation.set(-swing*.45,0,-out*.45);levers[1].rotation.set(open*.45,0,lift*.45);
 const k=Math.min(1,dt*5);
@@ -230,15 +232,15 @@ for(const {w,s} of wheels)w.rotation.y=-phase[s]/.4;
 st.sw+=swing*.8*dt;st.b=clamp(st.b+lift*.55*dt,-.35,1.15);st.s=clamp(st.s+out*.7*dt,-2.5,-.4);st.k=clamp(st.k+open*1.2*dt,-2.4,1.1);
 const gnd=(x,z)=>z>55&&z<61&&x>6&&x<24?0:heightAt(x,z),at=(f,r)=>gnd(st.x+Math.cos(st.h)*f+Math.sin(st.h)*r,st.z-Math.sin(st.h)*f+Math.cos(st.h)*r);
 const a=at(1.6,-1.2),b=at(1.6,1.2),c=at(-1.6,-1.2),d=at(-1.6,1.2);
-ex.position.x=st.x;ex.position.z=st.z;ex.position.y+=((a+b+c+d)/4-ex.position.y)*k;ex.rotation.y=st.h;
-ex.rotation.z+=(Math.atan((a+b-c-d)/6.4)-ex.rotation.z)*k;ex.rotation.x+=(Math.atan((a+c-b-d)/4.8)-ex.rotation.x)*k;
+ex.position.x=st.x;ex.position.z=st.z;ex.position.y+=((a+b+c+d)/4+jack*.45-ex.position.y)*k;ex.rotation.y=st.h;
+ex.rotation.z+=(Math.atan((a+b-c-d)/6.4)+jack*.24*Math.cos(st.sw)-ex.rotation.z)*k;ex.rotation.x+=(Math.atan((a+c-b-d)/4.8)+jack*.24*Math.sin(st.sw)-ex.rotation.x)*k;
 turret.rotation.y=st.sw;boom.rotation.z=st.b;stick.rotation.z=st.s;bucket.rotation.z=st.k;tracks();ex.updateMatrixWorld(true);hydraulics()}
 function spray(p){const c=clods[ci++%24];c.position.set(p.x+Math.random()*.6-.3,p.y,p.z+Math.random()*.6-.3);c.userData.v=0}
 function work(dt){const angle=st.b+st.s+st.k,pouring=Math.cos(angle)>.35;
-if(!pouring){let budget=Math.min(CAP-load,5*dt);
+if(!pouring&&!jack){let budget=Math.min(CAP-load,5*dt);
 for(const [x,y] of [[1.35,0],[.85,.45],[.4,.8]])for(const z of mis?[0]:[-.55,0,.55]){if(budget<=1e-5)break;bucket.localToWorld(v3.set(x,y,z));
 if(v3.y<heightAt(v3.x,v3.z)-.02){each(v3.x,v3.z,mis?.7:.9,(n,d)=>{const h=pos.getY(n),drop=Math.min(h-Math.max(v3.y+(mis?d*1.2:0),DEEP),budget/(CELL*CELL),dt*4);
-if(drop>0){wet[n]=0;if(river(pos.getX(n))){muddy=true;drip=6}setH(n,h-drop);budget-=drop*CELL*CELL;load+=drop*CELL*CELL}});if(Math.random()<.15)spray(v3)}}}
+if(drop>0){wet[n]=0;if(river(pos.getX(n))){muddy=true;drip=6}setH(n,h-drop);budget-=drop*CELL*CELL;load+=drop*CELL*CELL}});scrape(v3);if(Math.random()<.15)spray(v3)}}}
 else if(load>0){const q=Math.min(load,1.4*dt);load-=q;bucket.localToWorld(v3.set(.7,.2,0));spray(v3);
 let sum=0;const list=[];if(!catchSoil(v3,q))each(v3.x,v3.z,1,(n,d)=>{list.push([n,1-d]);sum+=1-d});for(const [n,w] of list)if(muddy&&!river(pos.getX(n)))wet[n]=1;for(const [n,w] of list)setH(n,pos.getY(n)+q*w/sum/(CELL*CELL))}
 soil.visible=load>.02;soil.scale.set(.8+load*.2,.2+load*.3,1);
@@ -249,7 +251,7 @@ if(running){move(dt);work(dt);world(dt);kg(dt);sound(dt);
 if(load<.02)muddy=false;else if(muddy&&(drip-=dt)>0){const d=drops[di++%40];bucket.localToWorld(d.position.set(.2+Math.random(),.25,Math.random()-.5));d.userData.v=0}
 for(const c of [...clods,...drops]){if(c.position.y<-10)continue;c.userData.v-=12*dt;c.position.y+=c.userData.v*dt;if(c.position.y<heightAt(c.position.x,c.position.z))c.position.y=-20}
 if((tick+=dt)>.25){tick=0;if(dirty){geo.computeVertexNormals();pos.needsUpdate=geo.attributes.color.needsUpdate=geo.attributes.normal.needsUpdate=true;dirty=false}
-riceUpdate();fixMarks();scrubFix();const p=clamp(1-mudVol()/MUD,0,1);$('#money').textContent=Math.round(p*100)+'%';if(!veh)$('#obj').textContent=`Lumpur sungai · sampah diangkat ${got}/60`;$('#prog').value=p;if(mis)misHud();$('#load').textContent=`Bucket ${load.toFixed(1)} / ${CAP} m³`}
+riceUpdate();fixMarks();scrubFix();scrapeFix();const p=clamp(1-mudVol()/MUD,0,1);$('#money').textContent=Math.round(p*100)+'%';if(!veh)$('#obj').textContent=`Lumpur sungai · sampah diangkat ${got}/60`;$('#prog').value=p;if(mis)misHud();$('#load').textContent=`Bucket ${load.toFixed(1)} / ${CAP} m³`}
 if(dirty){pos.needsUpdate=geo.attributes.color.needsUpdate=true}}
 const c=foot?person.position:veh?veh.g.position:ex.position;
 if(cam.mode==3){const o=veh?veh.g:turret,[a,y]=veh?veh.eye:[.15,2.08],z=veh?0:-.7,p=(veh?.2:.38)+cam.pitch,w=cam.yaw+cam.look;o.updateMatrixWorld(true);o.localToWorld(camera.position.set(a,y,z));
@@ -257,7 +259,7 @@ camera.lookAt(o.localToWorld(v3.set(a+Math.cos(w)*Math.cos(p)*5,y-Math.sin(p)*5,
 else{const yaw=(veh?veh.h:st.h)+cam.yaw,r=Math.cos(cam.pitch)*cam.d;camera.position.set(c.x-Math.cos(yaw)*r,c.y+1.5+Math.sin(cam.pitch)*cam.d,c.z+Math.sin(yaw)*r);camera.lookAt(c.x,c.y+1.5,c.z)}
 sun.position.set(c.x+15,25,c.z+10);sun.target.position.copy(c);R.render(scene,camera)}
 /* === DUNIA LUAS === */
-let mis=false,misHud=()=>{},scrubFix=()=>{},on=false,veh=null,steerMode=false,gear=1,steer=0;
+let scrape=()=>{},scrapeFix=()=>{},jack=0,sweep=false,mis=false,misHud=()=>{},scrubFix=()=>{},on=false,veh=null,steerMode=false,gear=1,steer=0;
 function dm(){return !foot&&((veh&&veh.type=='Lori')||steerMode)}
 function pilot(d,t,v){d=held.has('brk')?0:clamp(d+(held.has('gas')?gear:0),-1,1);return[d,clamp(t-steer,-1,1)*clamp(v/1.5,-1,1)]}
 function hud(){const d=dm(),show=(q,on)=>$(q).hidden=!on;for(const q of ['#wheel','#gas','#brk','#gear'])show(q,d);for(const q of ['#joyL','#joyR','#drive'])show(q,!d);
@@ -424,14 +426,14 @@ const rings=[...Array(14)].map(()=>{const m=new T.Mesh(new T.RingGeometry(.35,.5
 UI.eng=()=>{if(foot)return;audioStart();on=!on;if(on&&au){let n=0;const id=setInterval(()=>{thud(.5);if(++n>5)clearInterval(id)},140)}label()};
 const bp=new T.Vector3();
 function kg(dt){bucket.localToWorld(bp.set(.8,.4,0));const pouring=Math.cos(st.b+st.s+st.k)>.35;
-for(const d of debris){if(d.held){if(pouring){d.held=false;scene.add(d.m);d.m.position.set(bp.x+rnd(-1,1),0,bp.z+rnd(-1,1));d.m.position.y=inRiver(d.m.position.x)?-.4:heightAt(d.m.position.x,d.m.position.z)+.15;if(!inRiver(d.m.position.x)&&!d.done){d.done=true;got++}}}
-else if(on&&!pouring&&bp.y<.2&&Math.hypot(d.m.position.x-bp.x,d.m.position.z-bp.z)<1.6){d.held=true;bucket.add(d.m);d.m.position.set(rnd(.3,1),.4,rnd(-.5,.5))}}
+for(const d of debris){if(d.held){if(pouring){d.held=false;scene.add(d.m);d.m.position.set(bp.x+rnd(-1,1),0,bp.z+rnd(-1,1));d.m.position.y=d.grass?heightAt(d.m.position.x,d.m.position.z):inRiver(d.m.position.x)?-.4:heightAt(d.m.position.x,d.m.position.z)+.15;if(d.grass)d.m.rotation.set(0,rnd(0,6),inRiver(d.m.position.x)?0:1.35);if(!inRiver(d.m.position.x)&&!d.done){d.done=true;got++}}}
+else if(on&&!pouring&&bp.y<(d.grass?.5:.2)&&Math.hypot(d.m.position.x-bp.x,d.m.position.z-bp.z)<1.6){d.held=true;bucket.add(d.m);d.m.position.set(rnd(.3,1),.4,rnd(-.5,.5));if(d.grass)d.m.rotation.set(rnd(-.4,.4),rnd(0,6),rnd(1.6,2.6))}}
 for(const f of fall){if(!f.t&&on&&(Math.hypot(st.x-f.x,st.z-f.z)<2.8&&Math.abs(st.v)>.3||bp.y<4&&Math.hypot(bp.x-f.x,bp.z-f.z)<1.3&&arm>.2)){f.t=.01;f.dir=Math.atan2(f.z-st.z,f.x-st.x);thud(.8)}
 if(f.t&&f.t<1){f.t=Math.min(1,f.t+dt*(.2+f.t*1.5));f.g.rotation.set(Math.sin(f.dir)*f.t*1.5,0,-Math.cos(f.dir)*f.t*1.5)}}
 const wetB=inRiver(bp.x)&&bp.y<-.2&&!(bp.z>55&&bp.z<61);
 if(wetB&&(rt-=dt)<0&&(lastB.distanceTo(bp)>.01||arm>.1)){rt=.12;const r=rings[ri++%14];r.a=1;r.m.position.set(bp.x+rnd(-.5,.5),-.42,bp.z+rnd(-.5,.5));const d=drops[di++%40];d.position.set(bp.x+rnd(-.6,.6),-.1,bp.z+rnd(-.6,.6));d.userData.v=rnd(1,3)}
 lastB.copy(bp);for(const r of rings){r.a=Math.max(0,r.a-dt*.8);r.m.material.opacity=r.a*.7;r.m.scale.setScalar(1+(1-r.a)*3)}
-if(!foot&&on&&held.has('act')&&bp.y-heightAt(bp.x,bp.z)<1.5){const l=[];let sum=0;each(bp.x,bp.z,2,n=>{l.push(n);sum+=pos.getY(n)});for(const n of l)setH(n,pos.getY(n)+(sum/l.length-pos.getY(n))*Math.min(1,dt*3))}
+if(!foot&&on&&(held.has('act')||sweep&&load<.05&&bp.y-heightAt(bp.x,bp.z)<.35)&&bp.y-heightAt(bp.x,bp.z)<1.5){const l=[];let sum=0;each(bp.x,bp.z,2,n=>{l.push(n);sum+=pos.getY(n)});for(const n of l)setH(n,pos.getY(n)+(sum/l.length-pos.getY(n))*Math.min(1,dt*3))}
 for(const a of ayam){if((a.t-=dt)<0){a.t=rnd(1,4);a.h=rnd(0,6)}if(a.t>.8){const p=a.g.position;p.x=clamp(p.x+Math.cos(a.h)*dt*.6,-50,3);p.z=clamp(p.z-Math.sin(a.h)*dt*.6,63.5,69);a.g.rotation.y=a.h}}
 if(au&&Math.random()<dt*.35){const t=au.currentTime,g=snd.gain(.04),o=au.createOscillator();g.gain.setValueAtTime(.04,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.frequency.setValueAtTime(rnd(2200,3200),t);o.frequency.exponentialRampToValueAtTime(rnd(3400,4600),t+.15);o.connect(g);o.start(t);o.stop(t+.2)}}
 /* bucket penapis ikut gambar rujukan */
@@ -464,24 +466,23 @@ sawit.forEach(([x,z],i)=>{set(batang,i,x,1.8,z);for(let k=0;k<14;k++)set(fr,i*14
 const tebing=n=>[...Array(n)].map((_,i)=>({x:i%3==0?rnd(22.2,24.5):rnd(3,7.8),z:rnd(-22,50),r:rnd(0,6),k:rnd(.6,1.4)}));
 const R1=tebing(350),T1=tebing(220),rum=inst(new T.ConeGeometry(.1,.45,4),std(0x6fa62e,0,1),350),rant=inst(new T.BoxGeometry(.7,.05,.06),std(0x7a4a28,0,1),220);
 scrubFix=()=>{for(const [im,L,h] of [[rum,R1,.18],[rant,T1,.04]]){L.forEach((p,i)=>{const y=heightAt(p.x,p.z);set(im,i,p.x,y+h,p.z,p.r,0,y>-.15&&y<.2?p.k:0)});im.instanceMatrix.needsUpdate=true}dummy.rotation.set(0,0,0)};scrubFix()
-/* misi longkang di kebun */
-padi.visible=false;for(const o of scene.children)if(o.isMesh&&o.position.x==-18)o.visible=false;
-for(let i=0;i<pos.count;i++)if(paddy(pos.getX(i),pos.getZ(i)))setH(i,0);
-const sk=group(bucket);for(const o of [...bucket.children])if(o!==soil&&o!==sk)sk.add(o);
-const vb=group(bucket),P={a:[0,0,-.7],b:[0,0,.7],c:[1.1,0,-.7],d:[1.1,0,.7],e:[0,.68,0],f:[1.28,.08,0]};
-const tri=['a','c','f','a','f','e','b','f','d','b','e','f','a','e','b'].flatMap(k=>P[k]),vg=new T.BufferGeometry();
-vg.setAttribute('position',new T.Float32BufferAttribute(tri,3));vg.computeVertexNormals();
-mesh(vg,new T.MeshStandardMaterial({color:0x7a5138,metalness:.6,roughness:.6,side:T.DoubleSide}),vb);
-for(const y of [0,.45])cyl(.08,.5,dark,vb,.15,y,0).rotation.x=Math.PI/2;vb.visible=false;
-const muda=inst(fg,fr.material,48*9);for(let i=0;i<48;i++){const x=[-24,-21,-10][i%3],z=-22+Math.floor(i/3)*2.9;for(let k=0;k<9;k++)set(muda,i*9+k,x,.35,z,k*2.4,.15+(k%3)*.2,.45)}
-const pancang=group(scene);for(const x of [-15.9,-14.1]){box(.02,.02,24,std(0xdd2222),pancang,x,.35,0);for(let z=-12;z<=12;z+=3)box(.08,.5,.08,wood,pancang,x,.25,z)}
-const batu=inst(new T.DodecahedronGeometry(.16),std(0xb8822f,0,1),220),bp2=[...Array(220)].map(()=>[rnd(-19,-11),rnd(-13,13),rnd(.5,1.5)]);
-misHud=()=>{let ok=0;for(let z=-12;z<=12;z+=.5)if(heightAt(-15,z)<-.6)ok++;const p=ok/49;$('#prog').value=p;$('#obj').textContent=p>=1?'Longkang siap!':`Misi longkang: ${Math.round(p*100)}% (dalam 0.6 m)`;
-bp2.forEach(([x,z,k],i)=>{const h=heightAt(x,z);set(batu,i,x,h+.05,z,i,i,h>.12?k:0)});batu.instanceMatrix.needsUpdate=true;dummy.rotation.set(0,0,0)};
-misHud();$('#obj').textContent='';
-UI.mis=()=>{clearInput();mis=!mis;foot=false;steerMode=false;person.visible=false;load=0;soil.visible=false;long=!mis;setArm();sk.visible=!mis;vb.visible=mis;
-Object.assign(st,{x:mis?-15:0,z:mis?6:0,h:mis?-Math.PI/2:0,v:0,w:0,sw:0,b:.6,s:-1.4,k:-.8});camSet(0);move(1);label();$('[data-ui=mis]').textContent=mis?'Tamat misi':'Misi longkang'};
 }
+/* bekas kerukan */
+{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+for(let i=0;i<6;i++){const y=12+i*20;g.fillStyle='rgba(25,12,4,.75)';g.fillRect(6,y,116,7);g.fillStyle='rgba(225,165,95,.6)';g.fillRect(10,y+7,108,4)}
+const N2=160,im=new T.InstancedMesh(new T.PlaneGeometry(1.1,2).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),N2),L=[];im.frustumCulled=false;scene.add(im);
+const nv=new T.Vector3(),q=new T.Quaternion(),up=new T.Vector3(0,1,0);let n=0,lx=0,lz=0;
+const put2=(i,k)=>{const m=L[i];dummy.position.set(m.x,m.y,m.z);dummy.quaternion.copy(m.q);dummy.scale.setScalar(k);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);dummy.rotation.set(0,0,0);im.instanceMatrix.needsUpdate=true};
+for(let i=0;i<N2;i++){L[i]={x:0,y:-30,z:0,q:new T.Quaternion()};put2(i,0)}
+scrape=p=>{if(Math.hypot(p.x-lx,p.z-lz)<.45)return;lx=p.x;lz=p.z;const h=heightAt(p.x,p.z);nv.set(heightAt(p.x-.4,p.z)-heightAt(p.x+.4,p.z),.8,heightAt(p.x,p.z-.4)-heightAt(p.x,p.z+.4)).normalize();
+const i=n++%N2,m=L[i];m.x=p.x+nv.x*.08;m.y=h+nv.y*.08;m.z=p.z+nv.z*.08;m.g=h;m.q.setFromUnitVectors(up,nv).multiply(q.setFromAxisAngle(up,st.h+st.sw));put2(i,1)};
+scrapeFix=()=>L.forEach((m,i)=>{if(m.g!==undefined&&Math.abs(heightAt(m.x,m.z)-m.g)>.35){m.g=undefined;put2(i,0)}})}
+/* rumput tebal dan panjang dalam sungai */
+{const v=[];for(let i=0;i<22;i++){const x=rnd(-.4,.4),z=rnd(-.4,.4),h=rnd(1.2,2.2),dx=rnd(-.5,.5),dz=rnd(-.5,.5),a=rnd(0,6),wx=Math.cos(a)*.05,wz=Math.sin(a)*.05,mx=x+dx*.3,mz=z+dz*.3;
+v.push(x-wx,0,z-wz,x+wx,0,z+wz,mx+wx,h*.65,mz+wz,x-wx,0,z-wz,mx+wx,h*.65,mz+wz,mx-wx,h*.65,mz-wz,mx-wx,h*.65,mz-wz,mx+wx,h*.65,mz+wz,x+dx,h,z+dz)}
+const geo2=new T.BufferGeometry();geo2.setAttribute('position',new T.Float32BufferAttribute(v,3));geo2.computeVertexNormals();
+const mats=[0x4d8a1f,0x6d9e2c,0x3c6e1c].map(c=>new T.MeshStandardMaterial({color:c,roughness:1,side:T.DoubleSide}));
+for(let i=0;i<150;i++){const x=i%3==0?rnd(12,18):i%3==1?rnd(8.6,11.5):rnd(18.5,21.4),z=i<110?rnd(-18,20):rnd(22,50),m=mesh(geo2,mats[i%3],scene,x,heightAt(x,z),z);m.rotation.y=rnd(0,6);m.castShadow=false;debris.push({m,held:false,done:true,grass:true})}}
 st.x=0;st.z=0;st.h=0;move(1);person.position.set(-4,0,5);cam.yaw=.5;label();
 move(1);work(0);menu();requestAnimationFrame(loop);
 })();
