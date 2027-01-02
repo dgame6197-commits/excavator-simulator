@@ -32,7 +32,7 @@ const pos=geo.attributes.position,col=new Float32Array(pos.count*3);geo.setAttri
 const river=x=>x>8&&x<22,paddy=(x,z)=>x>-27&&x<-9&&Math.abs(z)<24,clean=(x,z)=>x>8.5&&x<21.5&&Math.abs(z)<10;
 const wet=new Uint8Array(pos.count);let muddy=false,drip=0;
 function paintV(i){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
-const c=wet[i]?[.17,.12,.07]:river(x)?(y>BED+.1?[.27,.14,.08]:[.72,.62,.42]):paddy(x,z)&&y<0?[.33,.27,.14]:Math.sin(x*.7+Math.sin(z*.5)*2)*Math.sin(z*.6)>.4&&y>-.05&&y<.08?[.3,.46,.13]:[.6,.3,.17];
+const c=wet[i]?[.17,.12,.07]:river(x)?(y>BED+.1?[.27,.14,.08]:[.72,.62,.42]):paddy(x,z)&&Math.abs(y)>.12?(y<0?[.75,.47,.16]:[.85,.58,.24]):Math.sin(x*.7+Math.sin(z*.5)*2)*Math.sin(z*.6)>.4&&y>-.05&&y<.08?[.3,.46,.13]:[.6,.3,.17];
 const k=y<0?Math.max(.65,1+y*.1):1+Math.min(y,2)*.1;col.set([c[0]*k,c[1]*k,c[2]*k],i*3)}
 for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);let h=0;
 if(river(x))h=-1.3+.3*Math.sin(x*1.7)*Math.sin(z*.9)-(Math.sin(x*.9)*Math.sin(z*.45)>.55?.8:0);
@@ -104,7 +104,7 @@ box(1.18,.1,2.52,paint,shell,-1.75,1.18,0);
 for(const z of [-1.22,1.22]){for(const x of [-2.2,-1.5,-.8])box(.04,.45,.04,grey,shell,x,1.7,z);box(1.44,.04,.04,grey,shell,-1.5,1.92,z)}
 let long=true;const ram2={a:turret,p:new T.Vector3(1.5,.3,.12),b:boom,q:new T.Vector3(2.7,.75,-.28),o:cyl(.11,1,dark,scene),i:cyl(.06,1,chrome,scene)};
 function setArm(){ram2.o.visible=ram2.i.visible=long;if(long&&!rams.includes(ram2))rams.push(ram2);if(!long&&rams.includes(ram2))rams.splice(rams.indexOf(ram2),1);const a=long?8:4.2,b=long?6.2:3.2;setBoom(a);setStick(b);stick.position.x=a;bucket.position.x=b;
-b0.visible=s0.visible=!long;b1.visible=s1.visible=shell.visible=long;bucket.scale.setScalar(long?1.5:1);
+b0.visible=s0.visible=!long;b1.visible=s1.visible=shell.visible=long;bucket.scale.set(long?1.05:1,long?1.05:1,long?1.7:1);
 const at=(n,p,q)=>{rams[n].p.set(...p);rams[n].q.set(...q)};
 if(long){at(0,[1.5,.3,.68],[2.7,.75,.28]);at(1,[3.3,1.65,0],[-.5,.45,0]);at(2,[1,.42,0],[.15,.45,0])}
 else{at(0,[1.5,.3,.4],[1.8,-.2,0]);at(1,[1.6,.45,0],[-.05,.4,0]);at(2,[.6,.35,0],[.15,.45,0])}}setArm();
@@ -209,8 +209,8 @@ cv.onpointerup=cv.onpointercancel=e=>fingers.delete(e.pointerId);
 cv.onwheel=e=>cam.d=clamp(cam.d+e.deltaY*.01,6,35);
 
 /* Kemas kini */
-const axis=(p,n)=>(held.has(p)?1:0)-(held.has(n)?1:0),v3=new T.Vector3(),CAP=4;
-function move(dt){let drive=axis('fw','bk'),turn=axis('tl','tr'),ctl=v=>clamp(Math.abs(v)<.12?0:v,-1,1),
+const axis=(p,n)=>(held.has(p)?1:0)-(held.has(n)?1:0),v3=new T.Vector3(),CAP=3;
+function move(dt){const tL=axis('lf','lb'),tR=axis('rf','rb');let drive=clamp(axis('fw','bk')+(tL+tR)/2,-1,1),turn=clamp(axis('tl','tr')+(tR-tL)/2,-1,1),ctl=v=>clamp(Math.abs(v)<.12?0:v,-1,1),
 swing=ctl(axis('swL','swR')-JL.x),out=ctl(axis('stO','stI')-JL.y),lift=ctl(axis('bmU','bmD')+JR.y),open=ctl(axis('bkO','bkC')+JR.x);
 arm=Math.max(Math.abs(swing),Math.abs(out),Math.abs(lift),Math.abs(open));effort=Math.min(1,Math.max(arm,Math.abs(drive),Math.abs(turn)));
 if(foot){const f=clamp(drive-JL.y,-1,1),r=clamp(JL.x-turn,-1,1),a=st.h+cam.yaw,dx=(Math.cos(a)*f+Math.sin(a)*r)*2.6*dt,dz=(-Math.sin(a)*f+Math.cos(a)*r)*2.6*dt,p=person.position,x=p.x+dx,z=p.z+dz;
@@ -236,8 +236,8 @@ turret.rotation.y=st.sw;boom.rotation.z=st.b;stick.rotation.z=st.s;bucket.rotati
 function spray(p){const c=clods[ci++%24];c.position.set(p.x+Math.random()*.6-.3,p.y,p.z+Math.random()*.6-.3);c.userData.v=0}
 function work(dt){const angle=st.b+st.s+st.k,pouring=Math.cos(angle)>.35;
 if(!pouring){let budget=Math.min(CAP-load,5*dt);
-for(const [x,y] of [[1.35,0],[.85,.45],[.4,.8]])for(const z of [-.55,0,.55]){if(budget<=1e-5)break;bucket.localToWorld(v3.set(x,y,z));
-if(v3.y<heightAt(v3.x,v3.z)-.02){each(v3.x,v3.z,.9,n=>{const h=pos.getY(n),drop=Math.min(h-Math.max(v3.y,DEEP),budget/(CELL*CELL),dt*4);
+for(const [x,y] of [[1.35,0],[.85,.45],[.4,.8]])for(const z of mis?[0]:[-.55,0,.55]){if(budget<=1e-5)break;bucket.localToWorld(v3.set(x,y,z));
+if(v3.y<heightAt(v3.x,v3.z)-.02){each(v3.x,v3.z,mis?.7:.9,(n,d)=>{const h=pos.getY(n),drop=Math.min(h-Math.max(v3.y+(mis?d*1.2:0),DEEP),budget/(CELL*CELL),dt*4);
 if(drop>0){wet[n]=0;if(river(pos.getX(n))){muddy=true;drip=6}setH(n,h-drop);budget-=drop*CELL*CELL;load+=drop*CELL*CELL}});if(Math.random()<.15)spray(v3)}}}
 else if(load>0){const q=Math.min(load,1.4*dt);load-=q;bucket.localToWorld(v3.set(.7,.2,0));spray(v3);
 let sum=0;const list=[];if(!catchSoil(v3,q))each(v3.x,v3.z,1,(n,d)=>{list.push([n,1-d]);sum+=1-d});for(const [n,w] of list)if(muddy&&!river(pos.getX(n)))wet[n]=1;for(const [n,w] of list)setH(n,pos.getY(n)+q*w/sum/(CELL*CELL))}
@@ -249,7 +249,7 @@ if(running){move(dt);work(dt);world(dt);kg(dt);sound(dt);
 if(load<.02)muddy=false;else if(muddy&&(drip-=dt)>0){const d=drops[di++%40];bucket.localToWorld(d.position.set(.2+Math.random(),.25,Math.random()-.5));d.userData.v=0}
 for(const c of [...clods,...drops]){if(c.position.y<-10)continue;c.userData.v-=12*dt;c.position.y+=c.userData.v*dt;if(c.position.y<heightAt(c.position.x,c.position.z))c.position.y=-20}
 if((tick+=dt)>.25){tick=0;if(dirty){geo.computeVertexNormals();pos.needsUpdate=geo.attributes.color.needsUpdate=geo.attributes.normal.needsUpdate=true;dirty=false}
-riceUpdate();fixMarks();scrubFix();const p=clamp(1-mudVol()/MUD,0,1);$('#money').textContent=Math.round(p*100)+'%';if(!veh)$('#obj').textContent=`Lumpur sungai · sampah diangkat ${got}/60`;$('#prog').value=p;$('#load').textContent=`Bucket ${load.toFixed(1)} / ${CAP} m³`}
+riceUpdate();fixMarks();scrubFix();const p=clamp(1-mudVol()/MUD,0,1);$('#money').textContent=Math.round(p*100)+'%';if(!veh)$('#obj').textContent=`Lumpur sungai · sampah diangkat ${got}/60`;$('#prog').value=p;if(mis)misHud();$('#load').textContent=`Bucket ${load.toFixed(1)} / ${CAP} m³`}
 if(dirty){pos.needsUpdate=geo.attributes.color.needsUpdate=true}}
 const c=foot?person.position:veh?veh.g.position:ex.position;
 if(cam.mode==3){const o=veh?veh.g:turret,[a,y]=veh?veh.eye:[.15,2.08],z=veh?0:-.7,p=(veh?.2:.38)+cam.pitch,w=cam.yaw+cam.look;o.updateMatrixWorld(true);o.localToWorld(camera.position.set(a,y,z));
@@ -257,7 +257,7 @@ camera.lookAt(o.localToWorld(v3.set(a+Math.cos(w)*Math.cos(p)*5,y-Math.sin(p)*5,
 else{const yaw=(veh?veh.h:st.h)+cam.yaw,r=Math.cos(cam.pitch)*cam.d;camera.position.set(c.x-Math.cos(yaw)*r,c.y+1.5+Math.sin(cam.pitch)*cam.d,c.z+Math.sin(yaw)*r);camera.lookAt(c.x,c.y+1.5,c.z)}
 sun.position.set(c.x+15,25,c.z+10);sun.target.position.copy(c);R.render(scene,camera)}
 /* === DUNIA LUAS === */
-let scrubFix=()=>{},on=false,veh=null,steerMode=false,gear=1,steer=0;
+let mis=false,misHud=()=>{},scrubFix=()=>{},on=false,veh=null,steerMode=false,gear=1,steer=0;
 function dm(){return !foot&&((veh&&veh.type=='Lori')||steerMode)}
 function pilot(d,t,v){d=held.has('brk')?0:clamp(d+(held.has('gas')?gear:0),-1,1);return[d,clamp(t-steer,-1,1)*clamp(v/1.5,-1,1)]}
 function hud(){const d=dm(),show=(q,on)=>$(q).hidden=!on;for(const q of ['#wheel','#gas','#brk','#gear'])show(q,d);for(const q of ['#joyL','#joyR','#drive'])show(q,!d);
@@ -463,7 +463,25 @@ sawit.forEach(([x,z],i)=>{set(batang,i,x,1.8,z);for(let k=0;k<14;k++)set(fr,i*14
 /* rumput dan ranting di tebing */
 const tebing=n=>[...Array(n)].map((_,i)=>({x:i%3==0?rnd(22.2,24.5):rnd(3,7.8),z:rnd(-22,50),r:rnd(0,6),k:rnd(.6,1.4)}));
 const R1=tebing(350),T1=tebing(220),rum=inst(new T.ConeGeometry(.1,.45,4),std(0x6fa62e,0,1),350),rant=inst(new T.BoxGeometry(.7,.05,.06),std(0x7a4a28,0,1),220);
-scrubFix=()=>{for(const [im,L,h] of [[rum,R1,.18],[rant,T1,.04]]){L.forEach((p,i)=>{const y=heightAt(p.x,p.z);set(im,i,p.x,y+h,p.z,p.r,0,y>-.15&&y<.2?p.k:0)});im.instanceMatrix.needsUpdate=true}dummy.rotation.set(0,0,0)};scrubFix()}
+scrubFix=()=>{for(const [im,L,h] of [[rum,R1,.18],[rant,T1,.04]]){L.forEach((p,i)=>{const y=heightAt(p.x,p.z);set(im,i,p.x,y+h,p.z,p.r,0,y>-.15&&y<.2?p.k:0)});im.instanceMatrix.needsUpdate=true}dummy.rotation.set(0,0,0)};scrubFix()
+/* misi longkang di kebun */
+padi.visible=false;for(const o of scene.children)if(o.isMesh&&o.position.x==-18)o.visible=false;
+for(let i=0;i<pos.count;i++)if(paddy(pos.getX(i),pos.getZ(i)))setH(i,0);
+const sk=group(bucket);for(const o of [...bucket.children])if(o!==soil&&o!==sk)sk.add(o);
+const vb=group(bucket),P={a:[0,0,-.7],b:[0,0,.7],c:[1.1,0,-.7],d:[1.1,0,.7],e:[0,.68,0],f:[1.28,.08,0]};
+const tri=['a','c','f','a','f','e','b','f','d','b','e','f','a','e','b'].flatMap(k=>P[k]),vg=new T.BufferGeometry();
+vg.setAttribute('position',new T.Float32BufferAttribute(tri,3));vg.computeVertexNormals();
+mesh(vg,new T.MeshStandardMaterial({color:0x7a5138,metalness:.6,roughness:.6,side:T.DoubleSide}),vb);
+for(const y of [0,.45])cyl(.08,.5,dark,vb,.15,y,0).rotation.x=Math.PI/2;vb.visible=false;
+const muda=inst(fg,fr.material,48*9);for(let i=0;i<48;i++){const x=[-24,-21,-10][i%3],z=-22+Math.floor(i/3)*2.9;for(let k=0;k<9;k++)set(muda,i*9+k,x,.35,z,k*2.4,.15+(k%3)*.2,.45)}
+const pancang=group(scene);for(const x of [-15.9,-14.1]){box(.02,.02,24,std(0xdd2222),pancang,x,.35,0);for(let z=-12;z<=12;z+=3)box(.08,.5,.08,wood,pancang,x,.25,z)}
+const batu=inst(new T.DodecahedronGeometry(.16),std(0xb8822f,0,1),220),bp2=[...Array(220)].map(()=>[rnd(-19,-11),rnd(-13,13),rnd(.5,1.5)]);
+misHud=()=>{let ok=0;for(let z=-12;z<=12;z+=.5)if(heightAt(-15,z)<-.6)ok++;const p=ok/49;$('#prog').value=p;$('#obj').textContent=p>=1?'Longkang siap!':`Misi longkang: ${Math.round(p*100)}% (dalam 0.6 m)`;
+bp2.forEach(([x,z,k],i)=>{const h=heightAt(x,z);set(batu,i,x,h+.05,z,i,i,h>.12?k:0)});batu.instanceMatrix.needsUpdate=true;dummy.rotation.set(0,0,0)};
+misHud();$('#obj').textContent='';
+UI.mis=()=>{clearInput();mis=!mis;foot=false;steerMode=false;person.visible=false;load=0;soil.visible=false;long=!mis;setArm();sk.visible=!mis;vb.visible=mis;
+Object.assign(st,{x:mis?-15:0,z:mis?6:0,h:mis?-Math.PI/2:0,v:0,w:0,sw:0,b:.6,s:-1.4,k:-.8});camSet(0);move(1);label();$('[data-ui=mis]').textContent=mis?'Tamat misi':'Misi longkang'};
+}
 st.x=0;st.z=0;st.h=0;move(1);person.position.set(-4,0,5);cam.yaw=.5;label();
 move(1);work(0);menu();requestAnimationFrame(loop);
 })();
